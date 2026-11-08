@@ -1,28 +1,9 @@
-- [x] Add toggle for real sizes and distances
-- [x] Add solar eclipse and lunar eclipse simulation. mb mark them on calendar, add possibility to see them from earth
-- [x] Add smallest and biggest circumferences of Earth
-- [x] Mark on Earth locations of Stonehenge, Great Pyramid of Giza, and Machu Picchu, show info on click
-- [x] Redesign time, can me merge current time and date into one, add eclipses and equinoxes to be visible in calender. easy way to set time now
-- [x] Add possibility to change month and year
-- [x] Fix bug for 180 E W longitude
-- [x] Add moon circumference.
-- [x] Add sizes and masses of celestial bodies
-- [x] Add moons for other planets
-- [x] Add possibility to view from earth
-- [x] Fix disappearing on a true scale
-- [x] On eclipses time set, use some time offset to see start of eclipse
-- [x] Add planet size, mass, circumference
-- [x] When select solar eclipse, pick place with full eclipse
-- [x] Add possibility to move time backwards
-- [ ] check orbits of other planets and moons
-- [x] Add Pluto, Eris and Ceres and other dwarf planets
-- [x] Refactor code
 - [ ] Add moon shadow on Earth
 - [ ] Add gravitational field visualization
-- [x] Add day and night from view from Earth 
-- [x] Add Apophis, with its model and shape, fix text ticking to border of panel in calendar event, make date clickable in apophis description
 - [ ] Check planes of orbit for all planets and moons
 - [ ] Add place to add comments with new features requests and bugs
 - [ ] Refactor css
-- [ ] Add info about number coincidences with planets and moons
-- [ ] add grouping of left panel of objects
+- [ ] Add info about number coincidences with planets and moons. Who built the moon appendix 
+- [ ] Add routes of historical main space missions like Apollo, Voyager, Artémis
+- [ ] in left panel groups create a include checkbox to show/hide groups or objects. default set to sun and main planets.
+- [ ] add proxima centauri and other nearby stars with their planets

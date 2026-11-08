@@ -4,7 +4,7 @@ import { Body as AstronomyBody } from 'astronomy-engine';
 import { type BodyName, isSatellite } from './solar-data';
 import { dateToSimulationDays, simulationDaysToDate } from './astronomy/time';
 import { lunarCoordinates as calculateLunarCoordinates, moonPhaseFromAngle, classifySceneEclipse } from './astronomy/moon';
-import { bodyRadius as calculateBodyRadius, orbitRadius } from './solar-system/orbit-math';
+import { bodyRadius as calculateBodyRadius, orbitRadius, orbitalAngle, orbitalPosition, KILOMETERS_PER_AU, SCENE_AU } from './solar-system/orbit-math';
 import { createFocusCameraController } from './solar-system/camera-controller';
 import { astronomyBodyForTarget, SKY_TARGETS, type SkyTarget } from './astronomy/observer';
 import { createResourceRegistry } from './solar-system/resources';
@@ -15,8 +15,8 @@ import { bindSceneInput } from './solar-system/input-controller';
 import { createMoonOrbitMapper, writeMoonOrbitPath } from './solar-system/moon-orbit';
 import { createApophisSceneMapper, usesFixedApophisFlybyPath } from './solar-system/apophis-path';
 
-import type { SolarSystem, LandmarkSelection, EarthObserver, SolarSystemOptions } from './solar-system/types';
-export type { SolarSystem, Landmark, LandmarkSelection, EarthObserver, SolarSystemOptions } from './solar-system/types';
+import type { SolarSystem, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
+export type { SolarSystem, Landmark, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
 type Options = SolarSystemOptions;
 const sceneAU = 14;
 export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyName | null) => void, onLandmarkSelect: (selection: LandmarkSelection) => void, onError: (message: string) => void, onReady: () => void, onObserverFreeLook: () => void): SolarSystem {
@@ -71,6 +71,34 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   };
   const bodyScene = createBodyScene({ scene, host, renderer, resources, realScale: () => realScale, lunarShadowUniforms, focus: (name) => focus(name), onSelect, onLandmarkSelect, onError });
   const { paths, objects, objectByName, orbitLines, earth, moon, refreshOrbitLines } = bodyScene;
+  const lightWaveGeometry = resources.geometry(new THREE.SphereGeometry(1, 48, 32));
+  const lightWaveMaterial = resources.material(new THREE.MeshBasicMaterial({ color: 0xc9e7a6, transparent: true, opacity: 0.19, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const lightWave = new THREE.Mesh(lightWaveGeometry, lightWaveMaterial);
+  lightWave.frustumCulled = false;
+  lightWave.visible = false;
+  scene.add(lightWave);
+  let lightPulseFrom: BodyName | null = null;
+  let lightPulseTo: BodyName | null = null;
+  let lightPulseStartedDay = 0;
+  let lightPulseTravelSeconds = 0;
+  let lightSourceRadius = 0;
+  let lightTargetRadius = 0;
+  const physicalPositions = new Map(objects.map(({ body }) => [body.name, new THREE.Vector3()]));
+  const lightStart = new THREE.Vector3();
+  const lightEnd = new THREE.Vector3();
+  const scaleCameraOffset = new THREE.Vector3();
+  const lightDifference = new THREE.Vector3();
+  const getPhysicalPosition = (name: BodyName, target: THREE.Vector3): THREE.Vector3 => {
+    const item = objectByName.get(name)!;
+    if (name === 'Sun') return target.set(0, 0, 0);
+    orbitalPosition(item.body, orbitalAngle(item.body, days, item.phase), true, target);
+    if ('parent' in item.body) {
+      const parentPosition = physicalPositions.get(item.body.parent as BodyName)!;
+      getPhysicalPosition(item.body.parent as BodyName, parentPosition);
+      target.add(parentPosition);
+    }
+    return target;
+  };
   const moonOrbitLine = orbitLines.find(({ body }) => body.name === 'Moon')!.line;
   const apophisOrbitLine = orbitLines.find(({ body }) => body.name === 'Apophis')!.line;
   let moonOrbitDay = Number.NaN;
@@ -165,6 +193,16 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     if (!document.hidden && !options.paused) days += elapsed * options.speed;
     const earthObserver = observerView!.current;
     const selectedSystem = updateBodies();
+    if (lightPulseFrom && lightPulseTo) {
+      const elapsedSimulationSeconds = (days - lightPulseStartedDay) * 86_400;
+      const progress = lightPulseTravelSeconds > 0 ? THREE.MathUtils.clamp(elapsedSimulationSeconds / lightPulseTravelSeconds, 0, 1) : 1;
+      const visualTravelDistance = Math.max(lightStart.distanceTo(lightEnd) - lightSourceRadius - lightTargetRadius, 0);
+      const waveRadius = lightSourceRadius + visualTravelDistance * progress;
+      lightWave.position.copy(lightStart);
+      lightWave.scale.setScalar(waveRadius);
+      lightWaveMaterial.opacity = progress < 1 ? 0.19 : 0.1;
+      lightWave.visible = !observerView!.active;
+    }
     if (options.orbits && !earthObserver) bodyScene.rebaseFocusedOrbitLine(selected);
     if (options.orbits && !earthObserver && (!Number.isFinite(moonOrbitDay) || Math.abs(days - moonOrbitDay) > 1 / 288)) {
       const date = simulationDaysToDate(days);
@@ -202,6 +240,8 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     zoomEarthObserver,
     setOptions(next: Options) {
       if (next.realScale !== options.realScale) {
+        const focusedItem = selected ? objectByName.get(selected) : undefined;
+        const previousRadius = focusedItem ? calculateBodyRadius(focusedItem.body, realScale) : 0;
         realScale = next.realScale;
         moonOrbitDay = Number.NaN;
         apophisOrbitDay = Number.NaN;
@@ -211,6 +251,15 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
           camera.updateProjectionMatrix();
         } else if (selected === 'Apophis') {
           updateBodies();
+          focusCamera.focus(selected, true);
+        } else if (options.realScale && !next.realScale && selected && focusedItem && previousRadius > 0) {
+          updateBodies();
+          const nextRadius = calculateBodyRadius(focusedItem.body, realScale);
+          scaleCameraOffset.copy(camera.position).sub(controls.target).multiplyScalar(nextRadius / previousRadius);
+          if (scaleCameraOffset.length() > controls.maxDistance) scaleCameraOffset.setLength(controls.maxDistance);
+          const target = focusedItem.group.position;
+          camera.position.copy(target).add(scaleCameraOffset);
+          controls.target.copy(target);
           focusCamera.focus(selected, true);
         } else {
           focus(selected);
@@ -222,7 +271,34 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     getDate() { return simulationDaysToDate(days); },
     getMoonPhase: moonPhase,
     getEclipseState: eclipseState,
-    reset() { days = dateToSimulationDays(new Date()); setEarthObserver(null); focus(null); },
+    sendLight(from: BodyName, to: BodyName): LightTravel {
+      if (from === to) throw new Error('Choose two different objects to send light between.');
+      const fromPosition = physicalPositions.get(from);
+      const toPosition = physicalPositions.get(to);
+      if (!fromPosition || !toPosition) throw new Error('Unknown object in light travel route.');
+      getPhysicalPosition(from, fromPosition);
+      getPhysicalPosition(to, toPosition);
+      let distanceAu = lightDifference.subVectors(fromPosition, toPosition).length() / SCENE_AU;
+      if ((from === 'Earth' && to === 'Apophis') || (from === 'Apophis' && to === 'Earth')) {
+        distanceAu = lightDifference.subVectors(objectByName.get('Apophis')!.group.position, earth.group.position).length() / SCENE_AU;
+      }
+      lightPulseFrom = from;
+      lightPulseTo = to;
+      lightPulseStartedDay = days;
+      lightPulseTravelSeconds = distanceAu * 499.004783836;
+      const fromBody = objectByName.get(from)!;
+      const toBody = objectByName.get(to)!;
+      lightStart.copy(fromBody.group.position);
+      lightEnd.copy(toBody.group.position);
+      lightSourceRadius = fromBody.mesh.scale.x;
+      lightTargetRadius = toBody.mesh.scale.x;
+      lightWave.position.copy(lightStart);
+      lightWave.scale.setScalar(lightSourceRadius);
+      lightWave.visible = true;
+      return { distanceKm: distanceAu * KILOMETERS_PER_AU, travelSeconds: lightPulseTravelSeconds };
+    },
+    clearLight() { lightPulseFrom = null; lightPulseTo = null; lightWave.visible = false; },
+    reset() { days = dateToSimulationDays(new Date()); lightPulseFrom = null; lightPulseTo = null; lightWave.visible = false; setEarthObserver(null); focus(null); },
     dispose() {
       renderer.setAnimationLoop(null); observer.disconnect(); controls.dispose();
       mobileMedia.removeEventListener('change', updateTouchAction);

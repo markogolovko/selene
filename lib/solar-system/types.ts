@@ -13,6 +13,7 @@ export type SolarSystemCallbacks = {
 };
 export type MoonPhaseState = { illumination: number; name: string };
 export type EclipseState = { type: string; detail: string } | null;
+export type LightTravel = { distanceKm: number; travelSeconds: number };
 export interface SolarSystem {
   focus(name: BodyName | null): void;
   setEarthObserver(next: EarthObserver | null): void;
@@ -22,6 +23,8 @@ export interface SolarSystem {
   getDate(): Date;
   getMoonPhase(): MoonPhaseState;
   getEclipseState(): EclipseState;
+  sendLight(from: BodyName, to: BodyName): LightTravel;
+  clearLight(): void;
   reset(): void;
   dispose(): void;
 }

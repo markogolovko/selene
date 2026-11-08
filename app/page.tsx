@@ -32,7 +32,7 @@ export default function Home() {
   const [observerFreeLook, setObserverFreeLook] = useState(false);
   const [observerLocation, setObserverLocation] = useState<ObserverLocation>(DEFAULT_OBSERVER);
   const [observerTarget, setObserverTarget] = useState<SkyTarget>('Sun');
-  const [mobileUiHidden, setMobileUiHidden] = useState(false);
+  const [uiHidden, setUiHidden] = useState(false);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false);
   const speed = SPEED_STOPS[speedIndex].daysPerSecond * (reverseTime ? -1 : 1);
@@ -153,17 +153,17 @@ export default function Home() {
   const displayedObserverStatus = skyObservation(simulationNow, observerLocation, observerTarget);
 
   return (
-    <main className={`observatory ${observerActive ? 'eclipse-observer-active' : ''} ${mobileUiHidden ? 'mobile-ui-hidden' : ''}`}>
+    <main className={`observatory ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''}`}>
       <div className="space-viewport" ref={host} />
       <button
-        className="mobile-interface-toggle"
+        className="interface-toggle-fallback"
         type="button"
-        aria-label={mobileUiHidden ? 'Show interface' : 'Hide interface'}
-        aria-pressed={mobileUiHidden}
-        title={mobileUiHidden ? 'Show interface' : 'Hide interface'}
-        onClick={() => setMobileUiHidden((hidden) => !hidden)}
+        aria-label={uiHidden ? 'Show interface' : 'Hide interface'}
+        aria-pressed={uiHidden}
+        title={uiHidden ? 'Show interface' : 'Hide interface'}
+        onClick={() => setUiHidden((hidden) => !hidden)}
       >
-        {mobileUiHidden ? <><Eye size={16} /><span>Show UI</span></> : <><EyeOff size={16} /><span>Hide UI</span></>}
+        {uiHidden ? <><Eye size={16} /><span>Show UI</span></> : <><EyeOff size={16} /><span>Hide UI</span></>}
       </button>
       {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={`${selectedLandmark.landmark.name} landmark details`}>
         <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label="Close landmark details">×</button>
@@ -198,7 +198,7 @@ export default function Home() {
         <button className="earth-shortcut" onClick={() => focus('Earth')}>Explore Earth & Moon <ArrowUpRight size={16} /></button>
       </section>
       <ObjectBrowser selected={selected} onSelect={focus} />
-      <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />
+      <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} uiHidden={uiHidden} onToggleUi={() => setUiHidden((hidden) => !hidden)} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} ready={ready} onSendLight={(from, to) => engine.current?.sendLight(from, to) ?? null} onClearLight={() => engine.current?.clearLight()} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />
       {error && <div className="scene-message" role="alert">{error}</div>}
       {!ready && !error && <output className="scene-message">Preparing your solar system…</output>}
       <footer className="bottom-area">
