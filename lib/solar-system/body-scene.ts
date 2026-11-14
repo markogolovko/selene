@@ -29,8 +29,10 @@ export type BodyScene = {
 };
 export type LunarShadowUniforms = {
   uEarthPosition: { value: THREE.Vector3 };
+  uMoonPosition: { value: THREE.Vector3 };
   uSunPosition: { value: THREE.Vector3 };
   uEarthRadius: { value: number };
+  uMoonRadius: { value: number };
   uSunRadius: { value: number };
   uEclipseStrength: { value: number };
 };
@@ -105,6 +107,35 @@ export function createBodyScene(options: {
           `);
       };
       material.customProgramCacheKey = () => 'moon-earth-shadow-v1';
+    }
+    if (body.name === 'Earth') {
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, lunarShadowUniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEarthWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;\nuniform vec3 uEarthPosition;\nuniform vec3 uMoonPosition;\nuniform vec3 uSunPosition;\nuniform float uEarthRadius;\nuniform float uMoonRadius;\nuniform float uSunRadius;')
+          .replace('#include <opaque_fragment>', `
+            vec3 sunToMoon = normalize(uMoonPosition - uSunPosition);
+            vec3 moonToEarth = uEarthPosition - uMoonPosition;
+            float shadowAxisDistance = dot(moonToEarth, sunToMoon);
+            vec3 shadowAxisOffset = moonToEarth - sunToMoon * shadowAxisDistance;
+            float shadowImpactDistance = length(shadowAxisOffset);
+            float shadowIntersectionRadius = sqrt(max(uEarthRadius * uEarthRadius - shadowImpactDistance * shadowImpactDistance, 0.0));
+            float shadowDistance = shadowAxisDistance - shadowIntersectionRadius;
+            float sunMoonDistance = length(uMoonPosition - uSunPosition);
+            vec3 shadowCenter = uMoonPosition + sunToMoon * shadowDistance;
+            float umbraRadius = max(uMoonRadius - shadowDistance * (uSunRadius - uMoonRadius) / max(sunMoonDistance, 0.000001), 0.0);
+            float penumbraRadius = uMoonRadius + shadowDistance * (uSunRadius + uMoonRadius) / max(sunMoonDistance, 0.000001);
+            float surfaceDistanceToShadow = length(vEarthWorldPosition - shadowCenter);
+            float shadowCoverage = (1.0 - smoothstep(umbraRadius, max(penumbraRadius, umbraRadius + 0.000001), surfaceDistanceToShadow))
+              * step(0.0, shadowAxisDistance) * step(shadowImpactDistance, uEarthRadius);
+            outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.12, 0.10, 0.16), shadowCoverage * 0.86);
+            #include <opaque_fragment>
+          `);
+      };
+      material.customProgramCacheKey = () => 'earth-moon-shadow-v1';
     }
     if (missionMosaicBodies.has(body.name)) {
       material.onBeforeCompile = (shader) => {
@@ -239,7 +270,10 @@ export function updateBodyScene(bodyScene: BodyScene, frame: {
     offset.setLength(orbitRadius(moon.body, false)).add(earth.group.position);
   }
   lunarShadowUniforms.uEarthPosition.value.copy(earth.group.position);
+  lunarShadowUniforms.uMoonPosition.value.copy(moon.group.position);
+  lunarShadowUniforms.uSunPosition.value.set(0, 0, 0);
   lunarShadowUniforms.uEarthRadius.value = earth.mesh.scale.x;
+  lunarShadowUniforms.uMoonRadius.value = moon.mesh.scale.x;
   lunarShadowUniforms.uSunRadius.value = bodyRadius(objects[0].body, realScale);
   lunarShadowUniforms.uEclipseStrength.value = lunarEclipseStrength(lunarCoordinates());
   return selectedSystem;

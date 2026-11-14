@@ -1,4 +1,4 @@
-- [ ] Add moon shadow on Earth
+- [x] Add moon shadow on Earth
 - [ ] Add gravitational field visualization
 - [ ] Check planes of orbit for all planets and moons
 - [ ] Add place to add comments with new features requests and bugs
@@ -7,3 +7,4 @@
 - [ ] Add routes of historical main space missions like Apollo, Voyager, Artémis
 - [ ] in left panel groups create a include checkbox to show/hide groups or objects. default set to sun and main planets.
 - [ ] add proxima centauri and other nearby stars with their planets
+- [ ] Venus and Maercury do not spin 

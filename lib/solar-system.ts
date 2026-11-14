@@ -64,8 +64,10 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const origin = new THREE.Vector3();
   const lunarShadowUniforms = {
     uEarthPosition: { value: new THREE.Vector3() },
+    uMoonPosition: { value: new THREE.Vector3() },
     uSunPosition: { value: new THREE.Vector3() },
     uEarthRadius: { value: 1 },
+    uMoonRadius: { value: 1 },
     uSunRadius: { value: 1 },
     uEclipseStrength: { value: 0 },
   };
