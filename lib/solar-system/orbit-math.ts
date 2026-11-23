@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { type BodyName, type SolarBody, isSatellite } from '../solar-data';
+import { satelliteReferencePlanes } from './orbit-frames';
 
 export const SCENE_AU = 14;
 export const KILOMETERS_PER_AU = 149_597_870.7;
@@ -31,8 +32,12 @@ export function orbitalPosition(body: SolarBody, meanAnomaly: number, realScale 
   const radius = orbitRadius(body, realScale);
   const x = radius * (Math.cos(eccentricAnomaly) - body.eccentricity);
   const z = radius * Math.sqrt(1 - body.eccentricity ** 2) * Math.sin(eccentricAnomaly);
-  target.set(x, 0, z).applyAxisAngle(orbitUp, body.periapsis * degrees).applyAxisAngle(orbitRight, body.inclination * degrees);
-  if ('ascendingNode' in body) target.applyAxisAngle(orbitUp, body.ascendingNode * degrees);
+  // Scene (X, Y, Z) represents ecliptic (X, Z, Y). This axis swap
+  // reverses rotation signs while preserving periapsis -> tilt -> node order.
+  target.set(x, 0, z).applyAxisAngle(orbitUp, -body.periapsis * degrees).applyAxisAngle(orbitRight, -body.inclination * degrees);
+  if ('ascendingNode' in body) target.applyAxisAngle(orbitUp, -body.ascendingNode * degrees);
+  const referencePlane = satelliteReferencePlanes.get(body.name);
+  if (referencePlane) target.applyQuaternion(referencePlane);
   return target;
 }
 

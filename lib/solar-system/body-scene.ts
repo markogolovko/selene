@@ -10,6 +10,7 @@ import { apophisVisibleAtScale } from './apophis-display';
 import { APOPHIS_PATH_POINT_COUNT } from './apophis-path';
 import { createApophisGeometry, createApophisTexture } from './apophis-surface';
 import { orbitPathNeedsRebase, writeKeplerOrbitPath } from './orbit-path';
+import { planetEquatorialOrientation } from './orbit-frames';
 
 export type SceneBody = { body: SolarBody; group: THREE.Group; mesh: THREE.Mesh; ring: THREE.Mesh | null; label: HTMLButtonElement; phase: number };
 export type BodyScene = {
@@ -153,7 +154,10 @@ export function createBodyScene(options: {
     const mesh = new THREE.Mesh(body.name === 'Apophis' ? asteroidGeometry : geometry, material);
     mesh.scale.setScalar(bodyRadius(body, realScale()));
     if (body.name === 'Earth') axialTilt.rotation.x = -23.44 * degrees;
-    else if (body.name === 'Uranus') axialTilt.rotation.z = 1.7;
+    else {
+      const equatorialOrientation = planetEquatorialOrientation(body.name);
+      if (equatorialOrientation) axialTilt.quaternion.copy(equatorialOrientation);
+    }
     mesh.userData.name = body.name; axialTilt.add(mesh);
     if (body.name === 'Earth') {
       earthGridLine = createEarthGrid(resources); mesh.add(earthGridLine);
@@ -169,7 +173,10 @@ export function createBodyScene(options: {
     if (body.name === 'Saturn') {
       const ringGeometry = resources.geometry(new THREE.RingGeometry(2.15, 3.5, 128, 6));
       const ringMaterial = resources.material(new THREE.MeshStandardMaterial({ color: '#bca67b', side: THREE.DoubleSide, transparent: true, opacity: 0.7, roughness: 1 }));
-      ring = new THREE.Mesh(ringGeometry, ringMaterial); ring.rotation.x = Math.PI / 2 - 0.4; group.add(ring);
+      ring = new THREE.Mesh(ringGeometry, ringMaterial);
+      ring.rotation.x = Math.PI / 2;
+      ring.quaternion.premultiply(planetEquatorialOrientation('Saturn')!);
+      group.add(ring);
     }
     const phase = initialOrbitalPhase(body, index);
     return { body, group, mesh, ring, label, phase };
