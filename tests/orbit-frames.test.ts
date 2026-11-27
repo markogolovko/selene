@@ -36,7 +36,7 @@ describe('orbital reference frames', () => {
   });
 
   it('matches JPL Cartesian element equations for every heliocentric Kepler orbit at both scales', () => {
-    for (const body of bodies.filter((item) => item.distance && !isSatellite(item))) {
+    for (const body of bodies.filter((item) => item.period && !isSatellite(item))) {
       const w = body.periapsis * radians;
       const i = body.inclination * radians;
       const node = ('ascendingNode' in body ? body.ascendingNode : 0) * radians;

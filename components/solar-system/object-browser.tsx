@@ -2,21 +2,22 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Orbit } from 'lucide-react';
-import { bodies, type BodyName } from '@/lib/solar-data';
+import { bodies, isDistantStar, type BodyName } from '@/lib/solar-data';
 
-export type ObjectBrowserProps = { selected: BodyName | null; onSelect: (name: BodyName | null) => void };
-const planetsAndSun = bodies.filter((body) => !('parent' in body) && body.kind !== 'DWARF PLANET' && body.kind !== 'NEAR-EARTH ASTEROID');
+export type ObjectBrowserProps = { selected: BodyName | null; onSelect: (name: BodyName | null) => void; realScale: boolean; starOverview: boolean; onStarOverview: () => void };
+const planetsAndSun = bodies.filter((body) => !('parent' in body) && !isDistantStar(body) && body.kind !== 'DWARF PLANET' && body.kind !== 'NEAR-EARTH ASTEROID');
 const dwarfPlanets = bodies.filter((body) => body.kind === 'DWARF PLANET');
 const asteroids = bodies.filter((body) => body.kind === 'NEAR-EARTH ASTEROID');
 const groups = [
   { id: 'planets', label: 'SUN & PLANETS', items: planetsAndSun },
   { id: 'dwarfs', label: 'DWARF PLANETS', items: dwarfPlanets },
   { id: 'asteroids', label: 'ASTEROIDS', items: asteroids },
+  { id: 'stars', label: 'NEARBY STARS', items: bodies.filter(isDistantStar) },
 ];
 const primaryBodies = groups.flatMap((group) => group.items);
 const moonsGroupId = (name: string) => `moons-${name.toLowerCase().replaceAll(' ', '-')}`;
 
-export function ObjectBrowser({ selected, onSelect }: ObjectBrowserProps) {
+export function ObjectBrowser({ selected, onSelect, realScale, starOverview, onStarOverview }: ObjectBrowserProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
@@ -46,7 +47,8 @@ export function ObjectBrowser({ selected, onSelect }: ObjectBrowserProps) {
   return <aside className="object-panel" aria-label="Explore celestial bodies">
     <div className="object-panel-list" ref={listRef}>
       <div className="panel-heading"><span>EXPLORE</span><span>{bodies.length} OBJECTS</span></div>
-      <button className={`object-row overview-row ${selected === null ? 'active' : ''}`} onClick={() => onSelect(null)} aria-pressed={selected === null}><Orbit size={17} /><span>Whole system</span><span className="row-index">↗</span></button>
+      <button className={`object-row overview-row ${selected === null && !(realScale && starOverview) ? 'active' : ''}`} onClick={() => onSelect(null)} aria-pressed={selected === null && !(realScale && starOverview)}><Orbit size={17} /><span>Whole system</span><span className="row-index">↗</span></button>
+      {realScale && <button className={`object-row ${starOverview && selected === null ? 'active' : ''}`} onClick={onStarOverview} aria-pressed={starOverview && selected === null} aria-label="Fit nearby stars in view"><Orbit size={17} /><span>Star overview</span><span className="row-index">↗</span></button>}
       {groups.map((group) => {
         const groupIsOpen = groupOverrides[group.id] ?? group.id === selectedGroup?.id;
         const groupContentId = `object-group-${group.id}`;
@@ -68,10 +70,10 @@ export function ObjectBrowser({ selected, onSelect }: ObjectBrowserProps) {
                 }} aria-pressed={selected === item.name}><span className="body-dot" style={{ background: item.color }} /><span>{item.name}</span><span className="row-index">{String(index).padStart(2, '0')}</span></button>
                 {selectedSystem === item.name && satellites.length > 0 && <div className="moon-group">
                   <button className={`object-group-heading moon-group-heading group-toggle ${moonsAreOpen ? 'expanded' : ''}`} type="button" onClick={() => toggleGroup(itemMoonsGroupId, moonsAreOpen)} aria-expanded={moonsAreOpen} aria-controls={moonsContentId}>
-                    <span>MOONS OF {item.name.toUpperCase()}</span><span className="group-count">{satellites.length}</span><ChevronDown size={13} className="group-chevron" />
+                    <span>{isDistantStar(item) ? 'PLANETS' : 'MOONS'} OF {item.name.toUpperCase()}</span><span className="group-count">{satellites.length}</span><ChevronDown size={13} className="group-chevron" />
                   </button>
                   <div className="object-group-items moon-group-items" id={moonsContentId} hidden={!moonsAreOpen}>
-                    {satellites.map((satellite) => <button key={satellite.name} className={`object-row satellite-row ${selected === satellite.name ? 'active' : ''}`} onClick={() => onSelect(satellite.name)} aria-pressed={selected === satellite.name}><span className="body-dot" style={{ background: satellite.color }} /><span>{satellite.name}</span><span className="row-index">↳ {item.name.toUpperCase()}</span></button>)}
+                    {satellites.map((satellite) => <button key={satellite.name} className={`object-row satellite-row ${selected === satellite.name ? 'active' : ''}`} onClick={() => onSelect(satellite.name)} aria-pressed={selected === satellite.name}><span className="body-dot" style={{ background: satellite.color }} /><span>{satellite.name}</span><span className="row-index">↳ {isDistantStar(item) ? 'PLANET' : item.name.toUpperCase()}</span></button>)}
                   </div>
                 </div>}
               </Fragment>;

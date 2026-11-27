@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Body as AstronomyBody } from 'astronomy-engine';
-import { type BodyName, isSatellite } from './solar-data';
+import { type BodyName, isDistantStar, isSatellite } from './solar-data';
 import { dateToSimulationDays, simulationDaysToDate } from './astronomy/time';
 import { lunarCoordinates as calculateLunarCoordinates, moonPhaseFromAngle, classifySceneEclipse } from './astronomy/moon';
 import { bodyRadius as calculateBodyRadius, orbitRadius, orbitalAngle, orbitalPosition, KILOMETERS_PER_AU, SCENE_AU } from './solar-system/orbit-math';
@@ -14,6 +14,8 @@ import { createEarthObserverView, type EarthObserverView } from './solar-system/
 import { bindSceneInput } from './solar-system/input-controller';
 import { createMoonOrbitMapper, writeMoonOrbitPath } from './solar-system/moon-orbit';
 import { createApophisSceneMapper, usesFixedApophisFlybyPath } from './solar-system/apophis-path';
+import { createDistanceScale } from './solar-system/distance-scale';
+import { navigationTouchAction, navigationZoomSpeed } from './solar-system/navigation';
 
 import type { SolarSystem, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
 export type { SolarSystem, Landmark, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
@@ -30,10 +32,19 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   renderer.domElement.setAttribute('aria-label', 'Three-dimensional solar system. Use the object list to select a world, or drag and scroll on this view.');
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 2500);
   const controls = new OrbitControls(camera, renderer.domElement);
-  // Keep page scrolling on phones until the user enters the dedicated sky-look mode.
+  // Preserve page scrolling in the local explorer; dedicated sky and star
+  // overview modes own one-finger drags in every direction.
   const mobileMedia = window.matchMedia('(max-width: 700px)');
+  const previousHostTouchAction = host.style.touchAction;
   let observerView: EarthObserverView | null = null;
-  const updateTouchAction = () => { renderer.domElement.style.touchAction = mobileMedia.matches && !observerView?.active ? 'pan-y' : 'none'; };
+  let starNavigation = false;
+  const updateTouchAction = () => {
+    const action = navigationTouchAction(mobileMedia.matches, Boolean(observerView?.active), starNavigation || camera.far > 2500);
+    if (renderer.domElement.style.touchAction !== action) renderer.domElement.style.touchAction = action;
+    // A gesture that starts on a label uses the host's touch policy, even
+    // after OrbitControls captures that pointer onto the sibling canvas.
+    if (host.style.touchAction !== action) host.style.touchAction = action;
+  };
   updateTouchAction();
   mobileMedia.addEventListener('change', updateTouchAction);
   controls.enableDamping = true;
@@ -44,20 +55,12 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const home = new THREE.Vector3(0, 64, 89);
   camera.position.copy(home);
   scene.add(new THREE.AmbientLight(0xb4c9e8, 0.32));
-  scene.add(new THREE.PointLight(0xfff1d9, 3.2, 0, 0));
+  const solarLight = new THREE.PointLight(0xfff1d9, 3.2, 0, 0);
+  scene.add(solarLight);
+  const proximaLight = new THREE.PointLight(0xffb195, 3.2, 20, 0);
+  scene.add(proximaLight);
   const resources = createResourceRegistry();
-  const positions = new Float32Array(2400 * 3);
-  for (let i = 0; i < 2400; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const z = Math.random() * 2 - 1;
-    const r = 280 + Math.random() * 360;
-    positions.set([r * Math.sqrt(1 - z * z) * Math.cos(theta), r * z, r * Math.sqrt(1 - z * z) * Math.sin(theta)], i * 3);
-  }
-  const starGeometry = new THREE.BufferGeometry();
-  starGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const starMaterial = new THREE.PointsMaterial({ color: 0xb8c7e2, size: 0.55, transparent: true, opacity: 0.65, sizeAttenuation: true, depthWrite: false });
-  scene.add(new THREE.Points(starGeometry, starMaterial));
-  resources.geometry(starGeometry); resources.material(starMaterial);
+  const distanceScale = createDistanceScale(host);
   const degrees = Math.PI / 180;
   let realScale = false;
   let width = 1, height = 1;
@@ -73,6 +76,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   };
   const bodyScene = createBodyScene({ scene, host, renderer, resources, realScale: () => realScale, lunarShadowUniforms, focus: (name) => focus(name), onSelect, onLandmarkSelect, onError });
   const { paths, objects, objectByName, orbitLines, earth, moon, refreshOrbitLines } = bodyScene;
+  const interstellarMaximumDistance = objects.reduce((maximum, { body }) => isDistantStar(body) ? Math.max(maximum, orbitRadius(body, true) * 10) : maximum, 260);
   const lightWaveGeometry = resources.geometry(new THREE.SphereGeometry(1, 48, 32));
   const lightWaveMaterial = resources.material(new THREE.MeshBasicMaterial({ color: 0xc9e7a6, transparent: true, opacity: 0.19, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   const lightWave = new THREE.Mesh(lightWaveGeometry, lightWaveMaterial);
@@ -126,7 +130,8 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const eclipseState = () => {
     return classifySceneEclipse(earth.group.position, moon.group.position);
   };
-  const { sunGlow } = bodyScene;
+  const { sunGlow, proximaGlow } = bodyScene;
+  const proxima = objectByName.get('Proxima Centauri')!;
   let options: Options = { paused: false, speed: 12, orbits: true, labels: true, realScale: false };
   let days = dateToSimulationDays(new Date());
   let selected: BodyName | null = null;
@@ -139,7 +144,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const apophisPosition = (target: THREE.Vector3) => apophisMapper.positionAt(simulationDaysToDate(days), earth.group.position, target);
   const exactBodyPosition = (body: AstronomyBody, target: THREE.Vector3) => celestialMapper.bodyPosition(body, simulationDaysToDate(days), target);
   const astronomyBodyForObserverTarget = (name: string) => SKY_TARGETS.includes(name as SkyTarget) ? astronomyBodyForTarget(name as SkyTarget) : undefined;
-  observerView = createEarthObserverView({ scene, host, resources, starMaterial, realScale: () => realScale, camera, controls, bodyScene, mapper: celestialMapper, sceneNorth, origin, width: () => width, height: () => height, onFreeLook: onObserverFreeLook, lunarEclipseStrength: () => lunarShadowUniforms.uEclipseStrength.value });
+  observerView = createEarthObserverView({ scene, host, resources, realScale: () => realScale, camera, controls, bodyScene, mapper: celestialMapper, sceneNorth, origin, width: () => width, height: () => height, onFreeLook: onObserverFreeLook, lunarEclipseStrength: () => lunarShadowUniforms.uEclipseStrength.value });
   function updateBodies() {
     const earthObserver = observerView!.current;
     return updateBodyScene(bodyScene, {
@@ -149,17 +154,20 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     });
   }
   function focus(name: BodyName | null) {
+    starNavigation = false;
     if (observerView?.active) {
       observerView.exitForFocus();
       updateTouchAction();
     }
     selected = name;
+    updateTouchAction();
     // Calendar actions may change the date and focus in the same browser tick.
     // Frame the new encounter geometry, not positions left from the previous date.
     updateBodies();
     focusCamera.focus(name);
   }
   function setEarthObserver(next: EarthObserver | null) {
+    if (next) starNavigation = false;
     const wasObserving = observerView!.setObserver(next);
     updateTouchAction();
     focusCamera.cancel();
@@ -195,6 +203,9 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     if (!document.hidden && !options.paused) days += elapsed * options.speed;
     const earthObserver = observerView!.current;
     const selectedSystem = updateBodies();
+    solarLight.intensity = selectedSystem === 'Proxima Centauri' ? 0 : 3.2;
+    proximaLight.position.copy(proxima.group.position);
+    proximaLight.distance = realScale ? 2 : 20;
     if (lightPulseFrom && lightPulseTo) {
       const elapsedSimulationSeconds = (days - lightPulseStartedDay) * 86_400;
       const progress = lightPulseTravelSeconds > 0 ? THREE.MathUtils.clamp(elapsedSimulationSeconds / lightPulseTravelSeconds, 0, 1) : 1;
@@ -222,25 +233,48 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     }
     sunGlow.scale.setScalar(bodyRadius(objects[0].body) / objects[0].body.radius);
     sunGlow.visible = !observerView!.active;
+    proximaGlow.position.copy(proxima.group.position);
+    proximaGlow.scale.setScalar(bodyRadius(proxima.body) / objects[0].body.radius);
+    proximaGlow.visible = !observerView!.active;
     const target = selected ? objectByName.get(selected)?.group.position ?? null : null;
     if (earthObserver) {
       observerView!.update(simulationDaysToDate(days));
     } else focusCamera.update(target, elapsed, now);
     paths.visible = options.orbits && !earthObserver;
     orbitLines.forEach(({ body, line }) => {
-      line.visible = options.orbits && !earthObserver && body.name !== selected && objectByName.get(body.name)?.mesh.visible !== false && (!isSatellite(body) || selectedSystem === body.parent);
+      line.visible = options.orbits && !earthObserver && camera.far <= 2500 && body.name !== selected && objectByName.get(body.name)?.mesh.visible !== false && (!isSatellite(body) || selectedSystem === body.parent);
     });
-    if (!observerView!.active) controls.update();
-    sunGlow.quaternion.copy(camera.quaternion); renderer.render(scene, camera);
+    if (!observerView!.active) {
+      controls.zoomSpeed = navigationZoomSpeed(camera.position.distanceTo(controls.target), realScale);
+      controls.update();
+      updateTouchAction();
+    }
+    sunGlow.quaternion.copy(camera.quaternion);
+    proximaGlow.quaternion.copy(camera.quaternion);
+    renderer.render(scene, camera);
     if (firstFrame) { firstFrame = false; onReady(); }
     observerView!.updateCompass();
     updateBodyLabels(bodyScene, { camera, observerMarkers: observerView!.markers, earthObserver, selectedSystem, labels: options.labels, realScale, width, height });
+    distanceScale.update(camera.getEffectiveFOV(), width, height, camera.position.distanceTo(controls.target), realScale, observerView!.active);
   });
   return {
     focus,
+    focusStars() {
+      if (!realScale) return;
+      if (observerView!.active) { observerView!.exitForFocus(); updateTouchAction(); }
+      selected = null;
+      starNavigation = true;
+      updateTouchAction();
+      updateBodies();
+      controls.maxDistance = interstellarMaximumDistance;
+      focusCamera.focusStars();
+      onSelect(null);
+      onLandmarkSelect(null);
+    },
     setEarthObserver,
     zoomEarthObserver,
     setOptions(next: Options) {
+      controls.maxDistance = next.realScale ? interstellarMaximumDistance : 260;
       if (next.realScale !== options.realScale) {
         const focusedItem = selected ? objectByName.get(selected) : undefined;
         const previousRadius = focusedItem ? calculateBodyRadius(focusedItem.body, realScale) : 0;
@@ -306,7 +340,10 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       mobileMedia.removeEventListener('change', updateTouchAction);
       sceneInput.dispose();
       observerView!.dispose();
+      distanceScale.dispose();
       objects.forEach((item) => item.label.remove());
+      bodyScene.labelLayer.remove();
+      host.style.touchAction = previousHostTouchAction;
       resources.dispose(); renderer.dispose(); renderer.domElement.remove();
     },
   };

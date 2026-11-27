@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { type BodyName, type SolarBody, isSatellite } from '../solar-data';
-import { satelliteReferencePlanes } from './orbit-frames';
+import { type BodyName, type SolarBody, isDistantStar, isSatellite } from '../solar-data';
+import { distantStarDirections, satelliteReferencePlanes } from './orbit-frames';
 
 export const SCENE_AU = 14;
 export const KILOMETERS_PER_AU = 149_597_870.7;
+export const KILOMETERS_PER_LIGHT_YEAR = 9_460_730_472_580.8;
 const earthRadiiPerAU = 23_455;
 const semiMajorAxisAU: Partial<Record<BodyName, number>> = { Sun: 0, Mercury: 0.387, Venus: 0.723, Earth: 1, Mars: 1.524, Jupiter: 5.203, Saturn: 9.537, Uranus: 19.191, Neptune: 30.07 };
 const degrees = Math.PI / 180;
@@ -11,6 +12,7 @@ const orbitUp = new THREE.Vector3(0, 1, 0);
 const orbitRight = new THREE.Vector3(1, 0, 0);
 
 export function orbitRadius(body: SolarBody, realScale: boolean): number {
+  if (isDistantStar(body)) return realScale ? body.distanceLightYears * KILOMETERS_PER_LIGHT_YEAR / KILOMETERS_PER_AU * SCENE_AU : body.distance;
   return realScale
     ? isSatellite(body) ? body.orbitRadiusKm / KILOMETERS_PER_AU * SCENE_AU
       : ('semiMajorAxisAU' in body ? body.semiMajorAxisAU : semiMajorAxisAU[body.name] ?? 0) * SCENE_AU
@@ -28,6 +30,7 @@ export function solveEccentricAnomaly(mean: number, eccentricity: number): numbe
 }
 
 export function orbitalPosition(body: SolarBody, meanAnomaly: number, realScale = false, target = new THREE.Vector3()): THREE.Vector3 {
+  if (isDistantStar(body)) return target.copy(distantStarDirections.get(body.name)!).multiplyScalar(orbitRadius(body, realScale));
   const eccentricAnomaly = solveEccentricAnomaly(meanAnomaly, body.eccentricity);
   const radius = orbitRadius(body, realScale);
   const x = radius * (Math.cos(eccentricAnomaly) - body.eccentricity);

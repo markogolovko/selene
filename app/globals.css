@@ -20,6 +20,13 @@ button { font: inherit; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 2px solid #c4d5a4; outline-offset: 5px; }
 .observatory { position: relative; min-height: 780px; height: 100svh; overflow: hidden; background: radial-gradient(ellipse at 47% 50%, #151923 0, #080b12 48%, #05070b 100%); }
 .space-viewport { position: absolute; inset: 0; }
+.scene-labels { position: absolute; inset: 0; isolation: isolate; pointer-events: none; }
+.scene-labels .planet-label { pointer-events: auto; }
+.distance-scale { position: absolute; z-index: 6; top: 106px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; padding: 8px 12px; border-radius: 6px; background: #080c12b8; color: #dbe4ce; pointer-events: none; white-space: nowrap; }
+.distance-scale[hidden], .distance-scale-bar[hidden] { display: none; }
+.distance-scale-caption { color: #8f9caa; font-size: 9px; letter-spacing: 0.12em; }
+.distance-scale-value { font-size: 12px; font-variant-numeric: tabular-nums; }
+.distance-scale-bar { display: block; height: 7px; border: solid #c4d5a4; border-width: 0 1px 1px; }
 .space-viewport canvas { display: block; touch-action: none; }
 .masthead { position: absolute; inset: 0 0 auto; height: 92px; display: flex; align-items: center; justify-content: space-between; padding: 0 42px; border-bottom: 1px solid #ffffff0d; pointer-events: none; }
 .wordmark { color: #f3f4f8; text-decoration: none; display: flex; align-items: center; gap: 13px; font-size: 16px; font-weight: 600; letter-spacing: 0.19em; pointer-events: auto; }
@@ -269,3 +276,24 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
   .interface-hidden .space-viewport::after { display: none; }
   .interface-hidden .space-viewport canvas { touch-action: none; }
 }
+
+@media (max-width: 700px) {
+  .interstellar-overview.observatory { height: 100svh; min-height: 0; overflow: hidden; }
+  .interstellar-overview .intro, .interstellar-overview .detail-panel { display: none; }
+  .interstellar-overview .object-panel { position: fixed; top: 86px; left: 0; right: 0; }
+  .interstellar-overview .bottom-area { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .interstellar-overview .controls-bar { flex-wrap: nowrap; gap: 10px; margin-bottom: 0; padding: 12px; }
+  .interstellar-overview .controls-bar > .play-button, .interstellar-overview .speed-control, .interstellar-overview .simulation-time-trigger, .interstellar-overview .simulation-time-placeholder, .interstellar-overview .footer-meta { display: none; }
+  .interstellar-overview .space-viewport { pointer-events: auto; }
+}
+
+@media (max-width: 700px) {
+  .distance-scale { position: fixed; top: 76px; right: 16px; left: auto; transform: none; padding: 6px 9px; gap: 4px; }
+  .distance-scale-caption { font-size: 8px; }
+  .distance-scale-value { font-size: 10px; }
+  .interstellar-overview .distance-scale { top: 150px; left: 50%; right: auto; transform: translateX(-50%); }
+}
+
+
+.planet-label.object-marker { pointer-events: auto; white-space: nowrap; }
+.planet-label.object-marker::before { content: ''; position: absolute; left: 50%; top: calc(100% + 8px); width: 10px; height: 10px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 30% 25%, #fff5df 0%, var(--marker-color, #ffd58a) 42%, #20212b 100%); box-shadow: 0 0 7px #ffffff20; }

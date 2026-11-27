@@ -46,7 +46,6 @@ export function createEarthObserverView(options: {
   scene: THREE.Scene;
   host: HTMLDivElement;
   resources: ResourceRegistry;
-  starMaterial: THREE.PointsMaterial;
   realScale: () => boolean;
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
@@ -59,8 +58,7 @@ export function createEarthObserverView(options: {
   onFreeLook: () => void;
   lunarEclipseStrength: () => number;
 }): EarthObserverView {
-  const { scene, host, resources, starMaterial, realScale, camera, controls, bodyScene, mapper, sceneNorth, origin, width, height, onFreeLook, lunarEclipseStrength } = options;
-  const normalStarOpacity = starMaterial.opacity;
+  const { scene, host, resources, realScale, camera, controls, bodyScene, mapper, sceneNorth, origin, width, height, onFreeLook, lunarEclipseStrength } = options;
   const skyGeometry = resources.geometry(new THREE.SphereGeometry(1, 64, 32));
   const skyMaterial = resources.material(new THREE.ShaderMaterial({
     uniforms: {
@@ -204,7 +202,7 @@ export function createEarthObserverView(options: {
     sky.visible = Boolean(next); horizon.visible = Boolean(next);
     bodyScene.earthGridLine.visible = !next;
     bodyScene.earthLandmarkMeshes.forEach((marker) => { marker.visible = !next; });
-    if (!next) { markers.forEach((marker) => { marker.visible = false; }); corona.visible = false; sunDisc.visible = false; moonDisc.visible = false; starMaterial.opacity = normalStarOpacity; }
+    if (!next) { markers.forEach((marker) => { marker.visible = false; }); corona.visible = false; sunDisc.visible = false; moonDisc.visible = false; }
     controls.enabled = !next;
     camera.fov = next ? fov : 42;
     if (!next) camera.up.set(0, 1, 0);
@@ -268,7 +266,6 @@ export function createEarthObserverView(options: {
     skyMaterial.uniforms.twilight.value = lighting.twilight;
     (horizonMaterial.uniforms.groundColor.value as THREE.Color).lerpColors(nightGroundColor, dayGroundColor, lighting.effectiveDaylight);
     (horizonMaterial.uniforms.lineColor.value as THREE.Color).lerpColors(nightHorizonColor, dayHorizonColor, lighting.effectiveDaylight);
-    starMaterial.opacity = normalStarOpacity * lighting.starVisibility;
     if (sun?.visible && moon?.visible) {
       const moonAboveHorizon = moon.userData.aboveHorizon !== false;
       const illumination = moonPhaseFromAngle(solarSeparation * degrees).illumination;

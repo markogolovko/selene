@@ -18,6 +18,7 @@ export default function Home() {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<SolarSystem | null>(null);
   const [selected, setSelected] = useState<BodyName | null>(null);
+  const [starOverview, setStarOverview] = useState(false);
   const [selectedLandmark, setSelectedLandmark] = useState<LandmarkSelection>(null);
   const [paused, setPaused] = useState(false);
   const [reverseTime, setReverseTime] = useState(false);
@@ -43,6 +44,7 @@ export default function Home() {
     setObserverFreeLook(false);
   }, []);
   const focus = useCallback((name: BodyName | null) => {
+    setStarOverview(false);
     stopSkyView();
     setSelected(name);
     setSelectedLandmark(null);
@@ -58,7 +60,7 @@ export default function Home() {
   useEffect(() => {
     if (!host.current) return;
     try {
-      engine.current = createSolarSystem(host.current, setSelected, setSelectedLandmark, setError, () => {
+      engine.current = createSolarSystem(host.current, (name) => { setSelected(name); setStarOverview(false); }, setSelectedLandmark, setError, () => {
         setSimulationNow(engine.current?.getDate() ?? new Date());
         setReady(true);
       }, () => setObserverFreeLook(true));
@@ -153,7 +155,7 @@ export default function Home() {
   const displayedObserverStatus = skyObservation(simulationNow, observerLocation, observerTarget);
 
   return (
-    <main className={`observatory ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''}`}>
+    <main className={`observatory ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
       <div className="space-viewport" ref={host} />
       <button
         className="interface-toggle-fallback"
@@ -197,12 +199,18 @@ export default function Home() {
         <p>A star. Eight planets. Countless perspectives.</p>
         <button className="earth-shortcut" onClick={() => focus('Earth')}>Explore Earth & Moon <ArrowUpRight size={16} /></button>
       </section>
-      <ObjectBrowser selected={selected} onSelect={focus} />
+      <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
+        stopSkyView();
+        setSelected(null);
+        setSelectedLandmark(null);
+        engine.current?.focusStars();
+        setStarOverview(true);
+      }} />
       <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} uiHidden={uiHidden} onToggleUi={() => setUiHidden((hidden) => !hidden)} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} ready={ready} onSendLight={(from, to) => engine.current?.sendLight(from, to) ?? null} onClearLight={() => engine.current?.clearLight()} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />
       {error && <div className="scene-message" role="alert">{error}</div>}
       {!ready && !error && <output className="scene-message">Preparing your solar system…</output>}
       <footer className="bottom-area">
-        <SimulationControls paused={paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={setPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={setSimulationDate} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={setRealScale} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
+        <SimulationControls paused={paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={setPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={setSimulationDate} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
         <div className="footer-meta"><span>DRAG TO ORBIT <b>·</b> SCROLL TO ZOOM <b>·</b> CLICK TO EXPLORE</span><span>WEBGL <i /> LIVE SIMULATION</span></div>
       </footer>
     </main>

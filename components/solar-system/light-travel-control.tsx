@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, Radio, Search, X } from 'lucide-react';
-import { bodies, type BodyName } from '@/lib/solar-data';
+import { bodies, isDistantStar, isExoplanet, type BodyName } from '@/lib/solar-data';
 import { formatKilometers } from '@/lib/formatters';
 import type { LightTravel } from '@/lib/solar-system';
 
@@ -15,15 +15,17 @@ function formatTravelTime(seconds: number): string {
   const remainingMinutes = minutes % 60;
   if (hours < 24) return remainingMinutes ? `${hours} hr ${remainingMinutes} min` : `${hours} hr`;
   const days = seconds / 86_400;
+  if (days >= 365.25) return `${(days / 365.25).toFixed(2)} years`;
   return `${days < 100 ? days.toFixed(1) : Math.round(days)} days`;
 }
 
 const pickerGroups = [
-  { label: 'Sun & planets', items: bodies.filter((body) => !('parent' in body) && body.kind !== 'DWARF PLANET' && body.kind !== 'NEAR-EARTH ASTEROID') },
+  { label: 'Sun & planets', items: bodies.filter((body) => !('parent' in body) && !isDistantStar(body) && body.kind !== 'DWARF PLANET' && body.kind !== 'NEAR-EARTH ASTEROID') },
+  { label: 'Nearby stars', items: bodies.filter(isDistantStar) },
   { label: 'Dwarf planets', items: bodies.filter((body) => body.kind === 'DWARF PLANET') },
   { label: 'Asteroids', items: bodies.filter((body) => body.kind === 'NEAR-EARTH ASTEROID') },
   ...[...new Set(bodies.filter((body) => 'parent' in body).map((body) => 'parent' in body ? body.parent : ''))].map((parent) => ({
-    label: `Moons of ${parent}`,
+    label: `${bodies.some((body) => 'parent' in body && body.parent === parent && isExoplanet(body)) ? 'Planets' : 'Moons'} of ${parent}`,
     items: bodies.filter((body) => 'parent' in body && body.parent === parent),
   })),
 ];
@@ -63,7 +65,7 @@ function BodyPickerMenu({ label, value, query, realScale, onSearch, onChoose, on
   return <div className="light-picker-menu">
     <div className="light-picker-search">
       <Search size={14} aria-hidden="true" />
-      <input ref={searchRef} type="search" value={query} onChange={(event) => onSearch(event.target.value)} placeholder="Search all 35 objects" aria-label={`Search ${label.toLowerCase()} objects`} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }} />
+      <input ref={searchRef} type="search" value={query} onChange={(event) => onSearch(event.target.value)} placeholder={`Search all ${bodies.length} objects`} aria-label={`Search ${label.toLowerCase()} objects`} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }} />
       <button type="button" aria-label="Close object search" onClick={onClose}><X size={14} /></button>
     </div>
     <div className="light-picker-options" aria-label={`Choose ${label.toLowerCase()} object`}>

@@ -22,6 +22,24 @@ export function bindSceneInput(options: {
 }): SceneInputController {
   const { canvas, host, camera, bodyScene, observerView, focus, zoomObserver, onSelect, onLandmarkSelect, onContextLost, onError } = options;
   const pointer = new THREE.Vector2(), start = new THREE.Vector2(), end = new THREE.Vector2();
+  let pointerLabel: BodyName | null = null;
+  const labelPointerDown = (event: PointerEvent) => {
+    if (observerView.active || event.button !== 0) return;
+    const label = event.target instanceof Element ? event.target.closest('button.planet-label') : null;
+    if (!label) { pointerLabel = null; return; }
+    const item = bodyScene.objects.find((candidate) => candidate.label === label);
+    if (!item) return;
+    pointerLabel = item.body.name;
+    // Let OrbitControls capture this real pointer on the canvas. Subsequent
+    // movement rotates the camera; a short click still selects the label.
+    canvas.dispatchEvent(new PointerEvent('pointerdown', {
+      pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
+      clientX: event.clientX, clientY: event.clientY, button: event.button, buttons: event.buttons,
+      ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey,
+      bubbles: false, cancelable: true,
+    }));
+    event.preventDefault();
+  };
   const raycaster = new THREE.Raycaster(); raycaster.params.Line = { threshold: 0.035 };
   const gridTooltip = document.createElement('div'); gridTooltip.className = 'earth-grid-tooltip'; gridTooltip.hidden = true; host.appendChild(gridTooltip);
   const setPointerFromEvent = (event: PointerEvent) => {
@@ -66,7 +84,10 @@ export function bindSceneInput(options: {
       return;
     }
     end.set(event.clientX, event.clientY);
+    const clickedLabel = pointerLabel;
+    pointerLabel = null;
     if (start.distanceTo(end) > 5) return;
+    if (clickedLabel) { onLandmarkSelect(null); focus(clickedLabel); onSelect(clickedLabel); return; }
     setPointerFromEvent(event);
     // Only select the body mesh; Earth children include grid and landmark objects.
     const hit = raycaster.intersectObjects(bodyScene.objects.map((item) => item.mesh), false)[0];
@@ -85,6 +106,7 @@ export function bindSceneInput(options: {
     if (hit) { const name = hit.object.userData.name as BodyName; focus(name); onSelect(name); }
   };
   const pointerCancel = (event: PointerEvent) => {
+    pointerLabel = null;
     observerView.endDrag();
     if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture?.(event.pointerId);
   };
@@ -97,6 +119,7 @@ export function bindSceneInput(options: {
     onError('The graphics connection was interrupted. Reload the page to restart the model.');
   };
   canvas.addEventListener('pointerdown', pointerDown);
+  host.addEventListener('pointerdown', labelPointerDown);
   canvas.addEventListener('pointermove', pointerMove);
   canvas.addEventListener('pointerleave', pointerLeave);
   canvas.addEventListener('pointerup', pointerUp);
@@ -105,6 +128,7 @@ export function bindSceneInput(options: {
   canvas.addEventListener('webglcontextlost', contextLost);
   return {
     dispose() {
+      host.removeEventListener('pointerdown', labelPointerDown);
       canvas.removeEventListener('pointerdown', pointerDown); canvas.removeEventListener('pointermove', pointerMove);
       canvas.removeEventListener('pointerleave', pointerLeave); canvas.removeEventListener('pointerup', pointerUp);
       canvas.removeEventListener('pointercancel', pointerCancel); canvas.removeEventListener('wheel', wheel);

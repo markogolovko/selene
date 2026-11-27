@@ -46,11 +46,29 @@ export const bodies = [
   { name: 'Makemake', color: '#ba785c', radius: 0.28, physicalRadiusKm: 714, radiusBasis: 'Mean', massKg: 3_100e18, distance: 71, semiMajorAxisAU: 45.6, eccentricity: 0.159, inclination: 29, periapsis: 297, ascendingNode: 79.3, meanAnomalyDegrees: 170, orbitalEpochJulianDay: 2461200.5, rotationPeriod: 0.937, period: 307.54 * 365.25, periodLabel: '307.5 Earth years', kind: 'DWARF PLANET', description: 'A reddish Kuiper Belt dwarf planet with a methane-rich icy surface and a small known moon.' },
   { name: 'Eris', color: '#c8d3d7', radius: 0.34, physicalRadiusKm: 1_200, radiusBasis: 'Mean', massKg: 16_600e18, distance: 91, semiMajorAxisAU: 67.9, eccentricity: 0.438, inclination: 43.9, periapsis: 151, ascendingNode: 36, meanAnomalyDegrees: 212, orbitalEpochJulianDay: 2461200.5, rotationPeriod: 1.079, period: 557.56 * 365.25, periodLabel: '557.6 Earth years', kind: 'DWARF PLANET', description: 'A distant, highly inclined icy world. The discovery of Eris helped prompt the creation of the dwarf-planet category.' },
   { name: 'Apophis', color: '#aba18d', radius: 0.13, physicalRadiusKm: 0.17, radiusBasis: 'Mean', massKg: null, distance: 12.9, semiMajorAxisAU: 0.9223592206975018, eccentricity: 0.1911492279663492, inclination: 3.340996879880978, periapsis: 126.6795706895841, ascendingNode: 203.8936514240762, meanAnomalyDegrees: 175.3304026592739, orbitalEpochJulianDay: 2461200.5, rotationPeriod: 30.56 / 24, period: 323.5553366891694, periodLabel: '~324 days before flyby', kind: 'NEAR-EARTH ASTEROID', description: 'A roughly 340-meter asteroid that safely passes close to Earth on April 13, 2029. The 2026–2031 path uses bundled JPL positions; dates outside that range are illustrative.' },
+  // Stellar properties: https://exoplanetarchive.ipac.caltech.edu/overview/Proxima
+  // J2000 position: https://simbad.cds.unistra.fr/simbad/sim-id?Ident=Proxima+Centauri
+  // Fixed direction and distance; proper motion and the Alpha Centauri orbit are not modeled.
+  { name: 'Proxima Centauri', color: '#ff9678', radius: 1.6, physicalRadiusKm: 0.1542 * 695_700, radiusBasis: 'Mean', massKg: 0.1221 * 1.9884e30, distance: 110, distanceLightYears: 4.2465, rightAscensionHours: 14 + 29 / 60 + 42.9461331854 / 3600, declinationDegrees: -(62 + 40 / 60 + 46.164680672 / 3600), eccentricity: 0, inclination: 0, periapsis: 0, rotationPeriod: 83, period: 0, periodLabel: 'Not modeled', kind: 'RED DWARF STAR', description: 'The nearest star to the Sun. This small, cool red dwarf belongs to the Alpha Centauri system and is an active flare star.' },
+  // Confirmed planets, 2025 RV solution: https://exoplanetarchive.ipac.caltech.edu/overview/Proxima
+  // Masses are m sin(i), not true masses. Radii, planes, phases and synchronous
+  // spins are illustrative; these non-transiting planets have no measured radii.
+  { name: 'Proxima b', parent: 'Proxima Centauri', orbitRadiusKm: 0.04848 * 149_597_870.7, phaseDegrees: 130, color: '#b9a28c', radius: 0.18, physicalRadiusKm: 6_378.137, radiusBasis: 'Illustrative', massKg: 1.055 * 5.97217e24, distance: 4.2, eccentricity: 0, inclination: 0, periapsis: 0, rotationPeriod: 11.18465, period: 11.18465, periodLabel: '11.18 Earth days', kind: 'CONFIRMED EXOPLANET', description: 'A confirmed planet orbiting Proxima Centauri in about 11.18 days. Its measured minimum mass is close to Earth’s, and it receives less starlight than Earth. Its surface and atmosphere are unknown.' },
+  { name: 'Proxima d', parent: 'Proxima Centauri', orbitRadiusKm: 0.02881 * 149_597_870.7, phaseDegrees: 300, color: '#a88e81', radius: 0.13, physicalRadiusKm: 0.65 * 6_378.137, radiusBasis: 'Illustrative', massKg: 0.260 * 5.97217e24, distance: 2.6, eccentricity: 0, inclination: 0, periapsis: 0, rotationPeriod: 5.12338, period: 5.12338, periodLabel: '5.12 Earth days', kind: 'CONFIRMED EXOPLANET', description: 'A confirmed inner planet circling Proxima Centauri every 5.12 days. Radial-velocity measurements give it a minimum mass about a quarter of Earth’s. Its radius and surface are unknown.' },
 ] as const;
 
 export type BodyName = (typeof bodies)[number]['name'];
 export type SolarBody = (typeof bodies)[number];
 export type SatelliteBody = Extract<SolarBody, { readonly parent: string }>;
+export type DistantStarBody = Extract<SolarBody, { readonly distanceLightYears: number }>;
+
+export function isDistantStar(body: SolarBody): body is DistantStarBody {
+  return 'distanceLightYears' in body;
+}
+
+export function isExoplanet(body: SolarBody): boolean {
+  return body.kind === 'CONFIRMED EXOPLANET';
+}
 
 export function isSatellite(body: SolarBody): body is SatelliteBody {
   return 'parent' in body;

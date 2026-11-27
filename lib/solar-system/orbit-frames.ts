@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Body, RotationAxis, Rotation_EQJ_ECL } from 'astronomy-engine';
-import { bodies, type BodyName } from '../solar-data';
+import { bodies, isDistantStar, type BodyName } from '../solar-data';
 
 const degrees = Math.PI / 180;
 const ecliptic = Rotation_EQJ_ECL().rot;
@@ -14,6 +14,16 @@ function equatorialToScene(vector: THREE.Vector3): THREE.Vector3 {
     ecliptic[0][2] * x + ecliptic[1][2] * y + ecliptic[2][2] * z,
     ecliptic[0][1] * x + ecliptic[1][1] * y + ecliptic[2][1] * z,
   );
+}
+
+export const distantStarDirections = new Map<BodyName, THREE.Vector3>();
+for (const body of bodies) {
+  if (!isDistantStar(body)) continue;
+  const ra = body.rightAscensionHours * 15 * degrees;
+  const dec = body.declinationDegrees * degrees;
+  distantStarDirections.set(body.name, equatorialToScene(new THREE.Vector3(
+    Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec),
+  )).normalize());
 }
 
 function planeOrientation(ra: number, dec: number): THREE.Quaternion {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Body as AstronomyBody } from 'astronomy-engine';
-import { bodies, type BodyName, type SolarBody, isSatellite } from '../solar-data';
+import { bodies, type BodyName, type SolarBody, isDistantStar, isExoplanet, isSatellite } from '../solar-data';
 import { bodyRadius, initialOrbitalPhase, orbitalAngle, orbitalPosition, orbitPathPointCount, orbitRadius } from './orbit-math';
 import { createEarthGrid, createEarthLandmarks } from './earth-overlays';
 import { loadSrgbTexture, type ResourceRegistry } from './resources';
@@ -11,6 +11,8 @@ import { APOPHIS_PATH_POINT_COUNT } from './apophis-path';
 import { createApophisGeometry, createApophisTexture } from './apophis-surface';
 import { orbitPathNeedsRebase, writeKeplerOrbitPath } from './orbit-path';
 import { planetEquatorialOrientation } from './orbit-frames';
+import { projectDistantLabel } from './distant-label';
+import { updateLabelDepth, type LabelDepth } from './label-depth';
 
 export type SceneBody = { body: SolarBody; group: THREE.Group; mesh: THREE.Mesh; ring: THREE.Mesh | null; label: HTMLButtonElement; phase: number };
 export type BodyScene = {
@@ -22,9 +24,12 @@ export type BodyScene = {
   earth: SceneBody;
   moon: SceneBody;
   sunGlow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  proximaGlow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   projected: THREE.Vector3;
   earthGridLine: THREE.LineSegments;
   earthLandmarkMeshes: THREE.Mesh[];
+  labelLayer: HTMLDivElement;
+  labelDepth: LabelDepth[];
   refreshOrbitLines: () => void;
   rebaseFocusedOrbitLine: (name: BodyName | null) => void;
 };
@@ -39,12 +44,16 @@ export type LunarShadowUniforms = {
 };
 
 const surfaceTexturePaths: Partial<Record<BodyName, string>> = {
+  'Proxima b': '/textures/mercury.jpg', 'Proxima d': '/textures/mercury.jpg',
+  'Proxima Centauri': '/textures/sun.jpg',
   Sun: '/textures/sun.jpg', Mercury: '/textures/mercury.jpg', Venus: '/textures/venus.jpg', Earth: '/earth.jpg', Moon: '/moon.jpg',
   Mars: '/textures/mars.jpg', Jupiter: '/textures/jupiter.jpg', Saturn: '/textures/saturn.jpg', Uranus: '/textures/uranus.jpg', Neptune: '/textures/neptune.jpg',
   Io: '/textures/io.jpg', Europa: '/textures/europa.jpg', Ganymede: '/textures/ganymede.jpg', Callisto: '/textures/callisto.jpg',
 };
 const missionMosaicBodies = new Set<BodyName>(['Io', 'Europa', 'Ganymede', 'Callisto']);
 const degrees = Math.PI / 180;
+const labelPlacement = { x: 0, y: 0, offscreen: false };
+const labelCameraSpace = new THREE.Vector3();
 
 export function createBodyScene(options: {
   scene: THREE.Scene;
@@ -59,6 +68,7 @@ export function createBodyScene(options: {
   onError: (message: string) => void;
 }): BodyScene {
   const { scene, host, renderer, resources, realScale, lunarShadowUniforms, focus, onSelect, onLandmarkSelect, onError } = options;
+  const labelLayer = document.createElement('div'); labelLayer.className = 'scene-labels'; host.appendChild(labelLayer);
   const loader = new THREE.TextureLoader();
   const texture = (url: string) => loadSrgbTexture(loader, renderer, resources, url, () => onError('A surface texture could not load. Reload the page to try again.'));
   const paths = new THREE.Group();
@@ -80,10 +90,14 @@ export function createBodyScene(options: {
     const texturePath = surfaceTexturePaths[body.name];
     if (texturePath) {
       material.map = texture(texturePath);
-      if (!missionMosaicBodies.has(body.name)) material.color.set('white');
+      if (!missionMosaicBodies.has(body.name) && !isExoplanet(body)) material.color.set('white');
     }
     if (body.name === 'Sun') {
       material.emissive.set('white'); material.emissiveMap = material.map; material.emissiveIntensity = 1.65;
+    }
+    if (isDistantStar(body)) {
+      material.color.set(body.color);
+      material.emissive.set(body.color); material.emissiveMap = material.map; material.emissiveIntensity = 1.4;
     }
     if (body.name === 'Moon') {
       material.onBeforeCompile = (shader) => {
@@ -166,9 +180,10 @@ export function createBodyScene(options: {
     }
     const label = document.createElement('button');
     label.className = 'planet-label'; label.textContent = body.name;
+    label.style.setProperty('--marker-color', body.color);
     label.setAttribute('aria-label', `Focus ${body.name}`);
     label.onclick = () => { focus(body.name); onSelect(body.name); onLandmarkSelect(null); };
-    host.appendChild(label);
+    labelLayer.appendChild(label);
     let ring: THREE.Mesh | null = null;
     if (body.name === 'Saturn') {
       const ringGeometry = resources.geometry(new THREE.RingGeometry(2.15, 3.5, 128, 6));
@@ -182,8 +197,9 @@ export function createBodyScene(options: {
     return { body, group, mesh, ring, label, phase };
   });
   const objectByName = new Map(objects.map((item) => [item.body.name, item]));
+  const labelDepth = objects.map(({ group, label }) => ({ position: group.position, label, depth: 0 }));
   const orbitLines = objects.flatMap(({ body }) => {
-    if (!body.distance) return [];
+    if (!body.period) return [];
     const parent = isSatellite(body) ? objectByName.get(body.parent)?.group : paths;
     const apophisPath = body.name === 'Apophis';
     const count = apophisPath ? APOPHIS_PATH_POINT_COUNT : orbitPathPointCount(body);
@@ -203,9 +219,13 @@ export function createBodyScene(options: {
   const sunGlowGeometry = resources.geometry(new THREE.PlaneGeometry(23, 23));
   const sunGlow = new THREE.Mesh(sunGlowGeometry, sunGlowMaterial);
   scene.add(sunGlow);
+  const proximaGlowMaterial = resources.material(sunGlowMaterial.clone());
+  proximaGlowMaterial.uniforms.tint.value.set('#ff7952');
+  const proximaGlow = new THREE.Mesh(sunGlowGeometry, proximaGlowMaterial);
+  scene.add(proximaGlow);
   return {
-    paths, geometry, objects, objectByName, orbitLines,
-    sunGlow,
+    paths, geometry, objects, objectByName, orbitLines, labelLayer, labelDepth,
+    sunGlow, proximaGlow,
     earth: objectByName.get('Earth')!, moon: objectByName.get('Moon')!, projected: new THREE.Vector3(),
     earthGridLine: earthGridLine!, earthLandmarkMeshes,
     refreshOrbitLines() {
@@ -219,7 +239,7 @@ export function createBodyScene(options: {
     },
     rebaseFocusedOrbitLine(name) {
       const focused = name && objectByName.get(name);
-      if (!focused || isSatellite(focused.body) || focused.body.name === 'Apophis' || !focused.body.distance) return;
+      if (!focused || isSatellite(focused.body) || focused.body.name === 'Apophis' || !focused.body.period) return;
       const orbit = orbitLines.find(({ body }) => body.name === name)?.line;
       if (!orbit || !orbitPathNeedsRebase(focused.body, orbit.position, focused.group.position)) return;
       orbit.position.copy(focused.group.position);
@@ -265,6 +285,7 @@ export function updateBodyScene(bodyScene: BodyScene, frame: {
       }
       mesh.rotation.y = days / body.rotationPeriod * Math.PI * 2;
     }
+    if (isExoplanet(body)) mesh.rotation.y = -angle;
     mesh.scale.setScalar(bodyRadius(body, realScale));
     mesh.visible = !earthObserver && (body.name !== 'Apophis' || apophisVisibleAtScale(realScale));
     ring?.scale.setScalar(bodyRadius(body, realScale) / body.radius);
@@ -297,7 +318,27 @@ export function updateBodyLabels(bodyScene: BodyScene, frame: {
   height: number;
 }): void {
   const { camera, observerMarkers, earthObserver, selectedSystem, labels, realScale, width, height } = frame;
+  if (bodyScene.labelDepth) updateLabelDepth(camera, bodyScene.labelDepth);
+  const interstellar = realScale && !earthObserver && (camera as THREE.PerspectiveCamera).far > 2500;
   bodyScene.objects.forEach(({ body, group, mesh, label }) => {
+    const star = body.name === 'Sun' || isDistantStar(body);
+    label.classList.toggle('object-marker', false);
+    if (interstellar && !star) { label.hidden = true; return; }
+    if (!earthObserver) {
+      const perspective = camera as THREE.PerspectiveCamera;
+      projectDistantLabel(group.position, perspective, width, height, labelPlacement);
+      if (labelPlacement.offscreen) { label.hidden = true; return; }
+      const depth = -labelCameraSpace.copy(group.position).applyMatrix4(camera.matrixWorldInverse).z;
+      const radiusPixels = mesh.scale.x * height / (2 * Math.max(depth, 1e-12) * Math.tan(perspective.getEffectiveFOV() * Math.PI / 360));
+      const marker = (interstellar && star) || radiusPixels < 3;
+      label.classList.toggle('object-marker', marker);
+      if (marker) {
+        const inSelectedSystem = !isSatellite(body) || selectedSystem === body.parent;
+        label.hidden = !labels || !mesh.visible || !inSelectedSystem || labelPlacement.offscreen;
+        label.style.transform = `translate(-50%, -100%) translate(${labelPlacement.x}px, ${labelPlacement.y - 8}px)`;
+        return;
+      }
+    }
     const radius = mesh.scale.x;
     const labelOffset = realScale
       ? radius * (body.name === 'Apophis' ? 2 : 0.25)

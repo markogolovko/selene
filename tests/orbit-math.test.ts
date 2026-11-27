@@ -9,7 +9,7 @@ describe('orbit math', () => {
     const closest = new THREE.Vector3();
     const incoming = new THREE.Vector3(), outgoing = new THREE.Vector3();
     const segment = new THREE.Line3();
-    for (const body of bodies.filter((item) => item.distance && !('parent' in item) && item.name !== 'Apophis')) {
+    for (const body of bodies.filter((item) => item.period && !('parent' in item) && item.name !== 'Apophis')) {
       const count = orbitPathPointCount(body);
       expect(count).toBeGreaterThanOrEqual(2048);
       expect(count).toBeLessThanOrEqual(16384);
