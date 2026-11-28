@@ -108,8 +108,10 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 .light-travel-result strong { color: #f0f4e9; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .light-travel-result span { color: #aeb8c7; font-size: 10px; line-height: 1.45; }
 .light-travel-result small { color: #798595; font-size: 9px; line-height: 1.4; }
-.clear-light-button { justify-self: start; margin-top: 3px; padding: 4px 0; border: 0; background: none; color: #c4d5a4; font-size: 10px; }
-.clear-light-button:hover { color: #edf5df; }
+.light-travel-actions { display: flex; gap: 8px; }
+.light-travel-actions .send-light-button { flex: 1; }
+.clear-light-button { padding: 0 12px; border: 1px solid #ffffff35; border-radius: 5px; background: transparent; color: #dce2ea; font-size: 12px; }
+.clear-light-button:hover { background: #ffffff0d; }
 .eclipse-alert { display: grid; gap: 4px; margin: 16px 0; padding: 10px 12px; border-left: 2px solid #d5a15e; background: #d5a15e12; color: #d9c7ab; font-size: 12px; line-height: 1.45; }
 .eclipse-alert strong { color: #f0d6ab; font-size: 13px; font-weight: 500; }
 .encounter-note { display: grid; gap: 4px; margin: 12px 0; padding: 10px 12px; border-left: 2px solid #c4d5a4; background: #c4d5a412; color: #bdc9ad; font-size: 12px; line-height: 1.45; }

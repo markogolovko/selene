@@ -14,6 +14,7 @@ import { createEarthObserverView, type EarthObserverView } from './solar-system/
 import { bindSceneInput } from './solar-system/input-controller';
 import { createMoonOrbitMapper, writeMoonOrbitPath } from './solar-system/moon-orbit';
 import { createApophisSceneMapper, usesFixedApophisFlybyPath } from './solar-system/apophis-path';
+import { createLightPulse } from './solar-system/light-pulse';
 import { createDistanceScale } from './solar-system/distance-scale';
 import { navigationTouchAction, navigationZoomSpeed } from './solar-system/navigation';
 
@@ -77,21 +78,14 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const bodyScene = createBodyScene({ scene, host, renderer, resources, realScale: () => realScale, lunarShadowUniforms, focus: (name) => focus(name), onSelect, onLandmarkSelect, onError });
   const { paths, objects, objectByName, orbitLines, earth, moon, refreshOrbitLines } = bodyScene;
   const interstellarMaximumDistance = objects.reduce((maximum, { body }) => isDistantStar(body) ? Math.max(maximum, orbitRadius(body, true) * 10) : maximum, 260);
-  const lightWaveGeometry = resources.geometry(new THREE.SphereGeometry(1, 48, 32));
-  const lightWaveMaterial = resources.material(new THREE.MeshBasicMaterial({ color: 0xc9e7a6, transparent: true, opacity: 0.19, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const lightWave = new THREE.Mesh(lightWaveGeometry, lightWaveMaterial);
-  lightWave.frustumCulled = false;
-  lightWave.visible = false;
-  scene.add(lightWave);
+  const lightPulse = createLightPulse(resources, renderer.getPixelRatio());
+  scene.add(lightPulse.group);
   let lightPulseFrom: BodyName | null = null;
   let lightPulseTo: BodyName | null = null;
   let lightPulseStartedDay = 0;
+  let lightArrivalTime: number | null = null;
   let lightPulseTravelSeconds = 0;
-  let lightSourceRadius = 0;
-  let lightTargetRadius = 0;
   const physicalPositions = new Map(objects.map(({ body }) => [body.name, new THREE.Vector3()]));
-  const lightStart = new THREE.Vector3();
-  const lightEnd = new THREE.Vector3();
   const scaleCameraOffset = new THREE.Vector3();
   const lightDifference = new THREE.Vector3();
   const getPhysicalPosition = (name: BodyName, target: THREE.Vector3): THREE.Vector3 => {
@@ -209,12 +203,11 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     if (lightPulseFrom && lightPulseTo) {
       const elapsedSimulationSeconds = (days - lightPulseStartedDay) * 86_400;
       const progress = lightPulseTravelSeconds > 0 ? THREE.MathUtils.clamp(elapsedSimulationSeconds / lightPulseTravelSeconds, 0, 1) : 1;
-      const visualTravelDistance = Math.max(lightStart.distanceTo(lightEnd) - lightSourceRadius - lightTargetRadius, 0);
-      const waveRadius = lightSourceRadius + visualTravelDistance * progress;
-      lightWave.position.copy(lightStart);
-      lightWave.scale.setScalar(waveRadius);
-      lightWaveMaterial.opacity = progress < 1 ? 0.19 : 0.1;
-      lightWave.visible = !observerView!.active;
+      // Use screen time for the arrival glow so fast playback still shows the hit.
+      lightArrivalTime = progress === 1 ? lightArrivalTime ?? now : null;
+      const opacity = lightArrivalTime === null ? 1 : 1 - THREE.MathUtils.smoothstep(now - lightArrivalTime, 250, 2000);
+      lightPulse.group.visible = !earthObserver && elapsedSimulationSeconds >= 0 && opacity > 0;
+      if (lightPulse.group.visible) lightPulse.update(objectByName.get(lightPulseFrom)!, objectByName.get(lightPulseTo)!, progress, opacity);
     }
     if (options.orbits && !earthObserver) bodyScene.rebaseFocusedOrbitLine(selected);
     if (options.orbits && !earthObserver && (!Number.isFinite(moonOrbitDay) || Math.abs(days - moonOrbitDay) > 1 / 288)) {
@@ -321,20 +314,12 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       lightPulseFrom = from;
       lightPulseTo = to;
       lightPulseStartedDay = days;
+      lightArrivalTime = null;
       lightPulseTravelSeconds = distanceAu * 499.004783836;
-      const fromBody = objectByName.get(from)!;
-      const toBody = objectByName.get(to)!;
-      lightStart.copy(fromBody.group.position);
-      lightEnd.copy(toBody.group.position);
-      lightSourceRadius = fromBody.mesh.scale.x;
-      lightTargetRadius = toBody.mesh.scale.x;
-      lightWave.position.copy(lightStart);
-      lightWave.scale.setScalar(lightSourceRadius);
-      lightWave.visible = true;
       return { distanceKm: distanceAu * KILOMETERS_PER_AU, travelSeconds: lightPulseTravelSeconds };
     },
-    clearLight() { lightPulseFrom = null; lightPulseTo = null; lightWave.visible = false; },
-    reset() { days = dateToSimulationDays(new Date()); lightPulseFrom = null; lightPulseTo = null; lightWave.visible = false; setEarthObserver(null); focus(null); },
+    clearLight() { lightPulseFrom = null; lightPulseTo = null; lightPulse.group.visible = false; },
+    reset() { days = dateToSimulationDays(new Date()); lightPulseFrom = null; lightPulseTo = null; lightPulse.group.visible = false; setEarthObserver(null); focus(null); },
     dispose() {
       renderer.setAnimationLoop(null); observer.disconnect(); controls.dispose();
       mobileMedia.removeEventListener('change', updateTouchAction);

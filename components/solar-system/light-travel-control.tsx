@@ -115,13 +115,16 @@ export function LightTravelControl({ selected, realScale, observerActive, ready,
     {openPicker && <BodyPickerMenu key={openPicker} label={openPicker === 'from' ? 'From' : 'To'} value={openPicker === 'from' ? from : to} query={query} realScale={realScale} onSearch={setQuery}
       onChoose={(name) => { if (openPicker === 'from') setSource({ selection: selected, from: name }); else setTo(name); setOpenPicker(null); setQuery(''); }} onClose={() => setOpenPicker(null)} />}
     {apophisUnavailable && <small className="light-travel-hint">Select Apophis in the explorer to enable its true-scale view.</small>}
-    <button className="send-light-button" type="button" disabled={!ready || observerActive || from === to} onClick={send}>Send light pulse</button>
+    <div className="light-travel-actions">
+      <button className="send-light-button" type="button" disabled={!ready || observerActive || from === to} onClick={send}>Send light pulse</button>
+      {route && <button type="button" className="clear-light-button" onClick={() => { onClear(); setRoute(null); }}>Clear pulse</button>}
+    </div>
     {observerActive && <small className="light-travel-hint">Close sky view to use the 3D route.</small>}
     {route && <div className="light-travel-result" aria-live="polite">
       <strong>{formatTravelTime(route.result.travelSeconds)}</strong>
       <span>{formatKilometers(route.result.distanceKm)} between {route.from} and {route.to}</span>
-      <small>Wavefront follows simulation time. Use Time Speed to fast-forward; pause holds it in place.</small>
-      <button type="button" className="clear-light-button" onClick={() => { onClear(); setRoute(null); }}>Clear wavefront</button>
+      <small>The cyan shell marks the wavefront. The gold pulse fades on arrival. Increase Time Speed to see it arrive sooner.</small>
+
     </div>}
   </section>;
 }
