@@ -1,6 +1,7 @@
 import {
   Body, GeoMoon, GeoVector, KM_PER_AU, NextGlobalSolarEclipse, NextLunarEclipse, Observer, Search, SearchGlobalSolarEclipse, SearchLocalSolarEclipse, SearchLunarEclipse, Seasons,
 } from 'astronomy-engine';
+import { APOPHIS_CLOSEST_APPROACH_MS } from './apophis';
 import { DAY_MS } from './time';
 import type { ObserverLocation } from './observer';
 
@@ -18,7 +19,7 @@ export function eventPlaybackDate(event: AstronomyEvent): Date {
 }
 
 export function apophisFlybyEvent(): AstronomyEvent {
-  const date = new Date('2029-04-13T21:46:00Z');
+  const date = new Date(APOPHIS_CLOSEST_APPROACH_MS);
   return {
     date,
     kind: 'asteroid-flyby',
@@ -73,8 +74,6 @@ export function eventsForYear(year: number): AstronomyEvent[] {
     { date: seasons.sep_equinox.date, kind: 'equinox', label: 'September equinox' },
     { date: seasons.dec_solstice.date, kind: 'solstice', label: 'December solstice' },
   ];
-  // Closest approach from JPL; six hours is a viewing lead-in, not a physical contact time.
-  // https://ssd-api.jpl.nasa.gov/cad.api?des=99942&date-min=2029-04-13&date-max=2029-04-14
   const apophisFlyby = apophisFlybyEvent();
   if (apophisFlyby.date.getFullYear() === year) events.push(apophisFlyby);
   const searchStart = new Date(Date.UTC(year, 0, 1) - DAY_MS);

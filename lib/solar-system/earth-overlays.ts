@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import meridianData from '../earth-meridian-lengths.json';
 import type { Landmark } from './types';
-import type { ResourceRegistry } from './resources';
 
 const degrees = Math.PI / 180;
 const WGS84_SEMI_MAJOR_METERS = 6_378_137;
@@ -29,56 +28,55 @@ export function physicalMeridianLengthKm(longitudeDegrees: number): number {
   return terrainMeridianLengthKm.get(orientation) ?? WGS84_MERIDIONAL_CIRCUMFERENCE_KM;
 }
 
-export function createEarthGrid(registry: ResourceRegistry): THREE.LineSegments {
-  const points: THREE.Vector3[] = [];
-  const colors: number[] = [];
-  const radius = 1.008, segments = 72;
-  const gridColor = 0x718ca5, largestColor = 0xf2c96d, smallestColor = 0x74dec0;
-  const addLine = (pointAt: (step: number) => THREE.Vector3, color: number) => {
-    const lineColor = new THREE.Color(color);
-    for (let step = 0; step < segments; step++) {
-      points.push(pointAt(step), pointAt(step + 1));
-      lineColor.toArray(colors, colors.length); lineColor.toArray(colors, colors.length);
-    }
-  };
-  for (let latitude = -60; latitude <= 60; latitude += 30) {
-    const lat = latitude * degrees;
-    addLine((step) => { const longitude = step / segments * Math.PI * 2; return new THREE.Vector3(Math.cos(lat) * Math.cos(longitude) * radius, Math.sin(lat) * radius, Math.cos(lat) * Math.sin(longitude) * radius); }, latitude === 0 ? largestColor : gridColor);
-  }
-  for (let longitude = 0; longitude < 360; longitude += 30) {
-    const lon = longitude * degrees;
-    addLine((step) => { const lat = -Math.PI / 2 + step / segments * Math.PI; return new THREE.Vector3(Math.cos(lat) * Math.cos(lon) * radius, Math.sin(lat) * radius, Math.cos(lat) * Math.sin(lon) * radius); }, longitude === 0 || longitude === 180 ? smallestColor : gridColor);
-  }
-  const geometry = registry.geometry(new THREE.BufferGeometry().setFromPoints(points));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const material = registry.material(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.48, depthWrite: false }));
-  return new THREE.LineSegments(geometry, material);
+const landmarkRadius = 0.035;
+const landmarkDirections = EARTH_LANDMARKS.map(({ latitude, longitude }) =>
+  new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - latitude * degrees, Math.PI / 2 + longitude * degrees));
+
+export function earthLandmarkAt(localDirection: THREE.Vector3): Landmark | undefined {
+  return EARTH_LANDMARKS.find((_, index) => localDirection.dot(landmarkDirections[index]) >= Math.cos(landmarkRadius));
 }
 
-export function createEarthLandmarks(registry: ResourceRegistry): { group: THREE.Group; meshes: THREE.Mesh[] } {
-  const group = new THREE.Group();
-  const meshes: THREE.Mesh[] = [];
-  const geometry = registry.geometry(new THREE.SphereGeometry(0.035, 12, 8));
-  const material = registry.material(new THREE.MeshBasicMaterial({ color: '#d9e895', depthTest: true }));
-  EARTH_LANDMARKS.forEach((landmark) => {
-    const lat = landmark.latitude * degrees, lon = landmark.longitude * degrees;
-    const marker = new THREE.Mesh(geometry, material);
-    // SphereGeometry mirrors the texture's east-west axis, so east longitudes use -z.
-    marker.position.set(Math.cos(lat) * Math.cos(lon) * 1.035, Math.sin(lat) * 1.035, -Math.cos(lat) * Math.sin(lon) * 1.035);
-    marker.userData.landmark = landmark;
-    meshes.push(marker); group.add(marker);
-  });
-  return { group, meshes };
+// Equirectangular overlay shares the globe's UVs, depth and silhouette.
+export function createEarthOverlayTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d')!;
+  const x = (longitude: number) => (longitude + 180) / 360 * canvas.width;
+  const y = (latitude: number) => (90 - latitude) / 180 * canvas.height;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.48;
+  for (let lon = -180; lon <= 180; lon += 30) {
+    ctx.strokeStyle = lon % 180 === 0 ? '#74dec0' : '#718ca5';
+    ctx.beginPath(); ctx.moveTo(x(lon), 0); ctx.lineTo(x(lon), canvas.height); ctx.stroke();
+  }
+  for (let lat = -60; lat <= 60; lat += 30) {
+    ctx.strokeStyle = lat === 0 ? '#f2c96d' : '#718ca5';
+    ctx.beginPath(); ctx.moveTo(0, y(lat)); ctx.lineTo(canvas.width, y(lat)); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#d9e895';
+  const radius = landmarkRadius * canvas.height / Math.PI;
+  for (const { latitude, longitude } of EARTH_LANDMARKS) {
+    ctx.beginPath();
+    ctx.ellipse(x(longitude), y(latitude), radius / Math.cos(latitude * degrees), radius, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  return texture;
 }
 
-export function readEarthGridAt(localPoint: THREE.Vector3): EarthGridReading {
-  const local = localPoint.clone().normalize();
+export function readEarthGridAt(local: THREE.Vector3): EarthGridReading | null {
   const latitude = Math.asin(THREE.MathUtils.clamp(local.y, -1, 1)) / degrees;
-  const longitude = THREE.MathUtils.euclideanModulo(Math.atan2(-local.z, local.x) / degrees + 180, 360) - 180;
+  const longitude = Math.atan2(-local.z, local.x) / degrees;
   const nearestLatitude = Math.round(latitude / 30) * 30;
   const nearestLongitude = Math.round(longitude / 30) * 30;
-  const latitudeDelta = Math.abs(latitude - nearestLatitude), longitudeDelta = Math.abs(longitude - nearestLongitude);
-  const showLatitude = Math.abs(nearestLatitude) <= 60 && latitudeDelta <= longitudeDelta;
+  const latitudeDelta = Math.abs(nearestLatitude) <= 60 ? Math.abs(latitude - nearestLatitude) : Infinity;
+  const longitudeDelta = Math.abs(longitude - nearestLongitude) * Math.cos(latitude * degrees);
+  if (Math.min(latitudeDelta, longitudeDelta) > 1.5) return null;
+  const showLatitude = latitudeDelta <= longitudeDelta;
   const value = showLatitude ? nearestLatitude : nearestLongitude;
   const suffix = value === 0 || (!showLatitude && Math.abs(value) === 180) ? '' : showLatitude ? value > 0 ? ' N' : ' S' : value > 0 ? ' E' : ' W';
   const isLargest = showLatitude && value === 0;

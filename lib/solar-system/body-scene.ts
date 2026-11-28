@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Body as AstronomyBody } from 'astronomy-engine';
 import { bodies, type BodyName, type SolarBody, isDistantStar, isExoplanet, isSatellite } from '../solar-data';
 import { bodyRadius, initialOrbitalPhase, orbitalAngle, orbitalPosition, orbitPathPointCount, orbitRadius } from './orbit-math';
-import { createEarthGrid, createEarthLandmarks } from './earth-overlays';
+import { createEarthOverlayTexture } from './earth-overlays';
 import { loadSrgbTexture, type ResourceRegistry } from './resources';
 import type { EarthObserver, LandmarkSelection } from './types';
 import { lunarEclipseStrength, type LunarCoordinates } from '../astronomy/moon';
@@ -26,8 +26,6 @@ export type BodyScene = {
   sunGlow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   proximaGlow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   projected: THREE.Vector3;
-  earthGridLine: THREE.LineSegments;
-  earthLandmarkMeshes: THREE.Mesh[];
   labelLayer: HTMLDivElement;
   labelDepth: LabelDepth[];
   refreshOrbitLines: () => void;
@@ -76,8 +74,6 @@ export function createBodyScene(options: {
   const geometry = resources.geometry(new THREE.SphereGeometry(1, 64, 40));
   const asteroidGeometry = resources.geometry(createApophisGeometry());
   const asteroidTexture = createApophisTexture(renderer, resources);
-  const earthLandmarkMeshes: THREE.Mesh[] = [];
-  let earthGridLine: THREE.LineSegments | undefined;
 
   const objects = bodies.map((body, index): SceneBody => {
     const material = new THREE.MeshStandardMaterial({ color: body.color, roughness: 0.95 });
@@ -124,13 +120,16 @@ export function createBodyScene(options: {
       material.customProgramCacheKey = () => 'moon-earth-shadow-v1';
     }
     if (body.name === 'Earth') {
+      const overlay = resources.texture(createEarthOverlayTexture());
+      overlay.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, lunarShadowUniforms);
+        shader.uniforms.uEarthOverlay = { value: overlay };
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEarthWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;\nuniform vec3 uEarthPosition;\nuniform vec3 uMoonPosition;\nuniform vec3 uSunPosition;\nuniform float uEarthRadius;\nuniform float uMoonRadius;\nuniform float uSunRadius;')
+          .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;\nuniform sampler2D uEarthOverlay;\nuniform vec3 uEarthPosition;\nuniform vec3 uMoonPosition;\nuniform vec3 uSunPosition;\nuniform float uEarthRadius;\nuniform float uMoonRadius;\nuniform float uSunRadius;')
           .replace('#include <opaque_fragment>', `
             vec3 sunToMoon = normalize(uMoonPosition - uSunPosition);
             vec3 moonToEarth = uEarthPosition - uMoonPosition;
@@ -147,10 +146,12 @@ export function createBodyScene(options: {
             float shadowCoverage = (1.0 - smoothstep(umbraRadius, max(penumbraRadius, umbraRadius + 0.000001), surfaceDistanceToShadow))
               * step(0.0, shadowAxisDistance) * step(shadowImpactDistance, uEarthRadius);
             outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.12, 0.10, 0.16), shadowCoverage * 0.86);
+            vec4 overlay = texture2D(uEarthOverlay, vMapUv);
+            outgoingLight = mix(outgoingLight, overlay.rgb, overlay.a);
             #include <opaque_fragment>
           `);
       };
-      material.customProgramCacheKey = () => 'earth-moon-shadow-v1';
+      material.customProgramCacheKey = () => 'earth-shadow-overlays';
     }
     if (missionMosaicBodies.has(body.name)) {
       material.onBeforeCompile = (shader) => {
@@ -173,11 +174,6 @@ export function createBodyScene(options: {
       if (equatorialOrientation) axialTilt.quaternion.copy(equatorialOrientation);
     }
     mesh.userData.name = body.name; axialTilt.add(mesh);
-    if (body.name === 'Earth') {
-      earthGridLine = createEarthGrid(resources); mesh.add(earthGridLine);
-      const landmarks = createEarthLandmarks(resources);
-      earthLandmarkMeshes.push(...landmarks.meshes); mesh.add(landmarks.group);
-    }
     const label = document.createElement('button');
     label.className = 'planet-label'; label.textContent = body.name;
     label.style.setProperty('--marker-color', body.color);
@@ -227,7 +223,6 @@ export function createBodyScene(options: {
     paths, geometry, objects, objectByName, orbitLines, labelLayer, labelDepth,
     sunGlow, proximaGlow,
     earth: objectByName.get('Earth')!, moon: objectByName.get('Moon')!, projected: new THREE.Vector3(),
-    earthGridLine: earthGridLine!, earthLandmarkMeshes,
     refreshOrbitLines() {
       orbitLines.forEach(({ body, line }) => {
         // The ephemeris path owns its local origin and also handles fallback dates.

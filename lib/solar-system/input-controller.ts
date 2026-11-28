@@ -3,7 +3,7 @@ import type { BodyName } from '../solar-data';
 import type { EarthObserverView } from './earth-observer-view';
 import type { BodyScene } from './body-scene';
 import type { Landmark } from './types';
-import { readEarthGridAt } from './earth-overlays';
+import { earthLandmarkAt, readEarthGridAt } from './earth-overlays';
 
 export type SceneInputController = { dispose(): void };
 
@@ -40,7 +40,8 @@ export function bindSceneInput(options: {
     }));
     event.preventDefault();
   };
-  const raycaster = new THREE.Raycaster(); raycaster.params.Line = { threshold: 0.035 };
+  const raycaster = new THREE.Raycaster();
+  const bodyMeshes = bodyScene.objects.map(({ mesh }) => mesh);
   const gridTooltip = document.createElement('div'); gridTooltip.className = 'earth-grid-tooltip'; gridTooltip.hidden = true; host.appendChild(gridTooltip);
   const setPointerFromEvent = (event: PointerEvent) => {
     const rect = canvas.getBoundingClientRect();
@@ -63,12 +64,10 @@ export function bindSceneInput(options: {
     }
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
     const rect = setPointerFromEvent(event);
-    const hit = raycaster.intersectObject(bodyScene.earthGridLine, false)[0];
-    if (!hit) { gridTooltip.hidden = true; return; }
-    const local = bodyScene.earth.mesh.worldToLocal(hit.point.clone()).normalize();
-    const cameraDirection = bodyScene.earth.mesh.worldToLocal(camera.position.clone()).sub(local).normalize();
-    if (local.dot(cameraDirection) <= 0) { gridTooltip.hidden = true; return; }
-    const reading = readEarthGridAt(local);
+    const hit = raycaster.intersectObjects(bodyMeshes, false)[0];
+    const reading = hit?.object === bodyScene.earth.mesh
+      ? readEarthGridAt(bodyScene.earth.mesh.worldToLocal(hit.point).normalize()) : null;
+    if (!reading) { gridTooltip.hidden = true; return; }
     gridTooltip.textContent = reading.label;
     const measurement = document.createElement('span'); measurement.className = reading.className; measurement.textContent = reading.measurement;
     gridTooltip.appendChild(measurement);
@@ -89,17 +88,15 @@ export function bindSceneInput(options: {
     if (start.distanceTo(end) > 5) return;
     if (clickedLabel) { onLandmarkSelect(null); focus(clickedLabel); onSelect(clickedLabel); return; }
     setPointerFromEvent(event);
-    // Only select the body mesh; Earth children include grid and landmark objects.
-    const hit = raycaster.intersectObjects(bodyScene.objects.map((item) => item.mesh), false)[0];
-    const landmarkHit = raycaster.intersectObjects(bodyScene.earthLandmarkMeshes, false)[0];
-    const landmarkLocal = landmarkHit ? bodyScene.earth.mesh.worldToLocal(landmarkHit.point.clone()).normalize() : null;
-    const landmarkCameraDirection = landmarkLocal ? bodyScene.earth.mesh.worldToLocal(camera.position.clone()).sub(landmarkLocal).normalize() : null;
-    if (landmarkHit && landmarkLocal && landmarkCameraDirection && landmarkLocal.dot(landmarkCameraDirection) > 0) {
+    const hit = raycaster.intersectObjects(bodyMeshes, false)[0];
+    const landmark = hit?.object === bodyScene.earth.mesh
+      ? earthLandmarkAt(bodyScene.earth.mesh.worldToLocal(hit.point).normalize()) : undefined;
+    if (landmark) {
       const rect = canvas.getBoundingClientRect();
       const popupWidth = Math.min(280, rect.width - 24);
       const x = Math.max(12, Math.min(event.clientX - rect.left + 14, rect.width - popupWidth - 12));
       const y = Math.max(12, Math.min(event.clientY - rect.top + 14, rect.height - 210));
-      onSelect('Earth'); onLandmarkSelect({ landmark: landmarkHit.object.userData.landmark as Landmark, x, y });
+      onSelect('Earth'); onLandmarkSelect({ landmark, x, y });
       return;
     }
     onLandmarkSelect(null);

@@ -2,10 +2,9 @@
 
 import { Crosshair, Eye, EyeOff, Telescope } from 'lucide-react';
 import { useMemo } from 'react';
-import { Vector3 } from 'three';
 import { bodies, isDistantStar, isExoplanet, type BodyName } from '@/lib/solar-data';
 import { formatKilometers, formatMass } from '@/lib/formatters';
-import { apophisGeocentricPosition } from '@/lib/astronomy/apophis';
+import { apophisAltitudeKm } from '@/lib/astronomy/apophis';
 import { KILOMETERS_PER_AU } from '@/lib/solar-system/orbit-math';
 import { apophisVisibleAtScale } from '@/lib/solar-system/apophis-display';
 import { LightTravelControl } from '@/components/solar-system/light-travel-control';
@@ -14,11 +13,7 @@ import type { LightTravel } from '@/lib/solar-system';
 export type BodyDetailsProps = { selected: BodyName | null; simulationNow: Date; realScale: boolean; uiHidden: boolean; onToggleUi: () => void; moonPhase: { name: string; illumination: number }; eclipse: { type: string; detail: string } | null; observerActive: boolean; ready: boolean; onSendLight: (from: BodyName, to: BodyName) => LightTravel | null; onClearLight: () => void; onViewSky: () => void; onViewApophisFlyby: () => void; onFocus: (name: BodyName | null) => void };
 export function BodyDetails({ selected, simulationNow, realScale, uiHidden, onToggleUi, moonPhase, eclipse, observerActive, ready, onSendLight, onClearLight, onViewSky, onViewApophisFlyby, onFocus }: BodyDetailsProps) {
   const body = selected ? bodies.find((item) => item.name === selected) : null;
-  const earthDistance = useMemo(() => {
-    if (selected !== 'Apophis') return null;
-    const position = new Vector3();
-    return apophisGeocentricPosition(simulationNow, position) ? position.length() * KILOMETERS_PER_AU : null;
-  }, [selected, simulationNow]);
+  const altitudeKm = useMemo(() => selected === 'Apophis' ? apophisAltitudeKm(simulationNow) : null, [selected, simulationNow]);
   const hiddenAtDisplayScale = selected === 'Apophis' && !apophisVisibleAtScale(realScale);
   const dateLabel = 'April 13, 2029';
   const descriptionParts = body?.name === 'Apophis' ? body.description.split(dateLabel) : null;
@@ -30,7 +25,7 @@ export function BodyDetails({ selected, simulationNow, realScale, uiHidden, onTo
     <p>{descriptionParts ? <>{descriptionParts[0]}<button className="description-link" type="button" onClick={onViewApophisFlyby} aria-label="Watch the Apophis flyby on April 13, 2029">{dateLabel}</button>{descriptionParts[1]}</> : body ? body.description : 'Follow an orbit, find your home, or drift a little farther out. Select any world to take a closer look.'}</p>
     {hiddenAtDisplayScale && <div className="encounter-note"><strong>Hidden at display scale</strong><span>Turn on True scale, then recenter Apophis to inspect its physical size and flyby path.</span></div>}
     {body && <dl className="detail-facts">
-      {earthDistance !== null && <div><dt title="Distance between the centers of Earth and Apophis">Earth distance</dt><dd>{formatKilometers(earthDistance)}</dd></div>}
+      {altitudeKm !== null && <div><dt title="Approximate height above Earth using its equatorial radius">Altitude above Earth</dt><dd>{formatKilometers(altitudeKm)}</dd></div>}
       {isDistantStar(body) ? <><div><dt>Star system</dt><dd>Alpha Centauri</dd></div><div><dt>Rotation period</dt><dd>{Math.abs(body.rotationPeriod)} Earth days</dd></div></> : <><div><dt>Orbit around</dt><dd>{body.name === 'Sun' ? '—' : 'parent' in body ? body.parent : 'Sun'}</dd></div><div><dt>Orbital period</dt><dd>{body.periodLabel}</dd></div></>}
       <div><dt>{isExoplanet(body) ? 'Minimum mass (m sin i)' : 'Mass'}</dt><dd>{body.massKg === null ? 'Not measured' : formatMass(body.massKg)}</dd></div>
       {isExoplanet(body) ? <><div><dt>Radius</dt><dd>Not measured</dd></div><div><dt>Orbit size</dt><dd>{'orbitRadiusKm' in body ? (body.orbitRadiusKm / KILOMETERS_PER_AU).toFixed(5) : '—'} AU</dd></div></> : <><div><dt>{body.radiusBasis} diameter</dt><dd>{formatKilometers(body.physicalRadiusKm * 2)}</dd></div><div><dt>{body.radiusBasis} circumference</dt><dd>{formatKilometers(2 * Math.PI * body.physicalRadiusKm)}</dd></div></>}

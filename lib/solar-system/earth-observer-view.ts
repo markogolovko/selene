@@ -200,8 +200,6 @@ export function createEarthObserverView(options: {
     if (next && !wasActive) fov = observerFov;
     observer = next; tracking = Boolean(next); dragging = false;
     sky.visible = Boolean(next); horizon.visible = Boolean(next);
-    bodyScene.earthGridLine.visible = !next;
-    bodyScene.earthLandmarkMeshes.forEach((marker) => { marker.visible = !next; });
     if (!next) { markers.forEach((marker) => { marker.visible = false; }); corona.visible = false; sunDisc.visible = false; moonDisc.visible = false; }
     controls.enabled = !next;
     camera.fov = next ? fov : 42;

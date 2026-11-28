@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Body, GeoVector, RotateVector, Rotation_EQJ_ECL } from 'astronomy-engine';
-import { APOPHIS_EPHEMERIS_END, APOPHIS_EPHEMERIS_START, apophisGeocentricPosition } from '../astronomy/apophis';
+import { APOPHIS_CLOSEST_APPROACH_MS, APOPHIS_EPHEMERIS_END, APOPHIS_EPHEMERIS_START, apophisGeocentricPosition } from '../astronomy/apophis';
 import { DAY_MS, dateToSimulationDays } from '../astronomy/time';
 import { findBody } from '../solar-data';
 import { SCENE_AU, initialOrbitalPhase, orbitalAngle, orbitalPosition } from './orbit-math';
@@ -11,12 +11,11 @@ const earthPhase = initialOrbitalPhase(earth, 3);
 const eclipticRotation = Rotation_EQJ_ECL();
 const UP = new THREE.Vector3(0, 1, 0);
 const PATH_HALF_SPAN_DAYS = 160;
-const FLYBY_TIME = Date.parse('2029-04-13T21:46:00Z');
 const FLYBY_PATH_WINDOW_DAYS = 30;
 export const APOPHIS_PATH_POINT_COUNT = 2049;
 
 export function usesFixedApophisFlybyPath(date: Date): boolean {
-  return Math.abs(date.getTime() - FLYBY_TIME) <= FLYBY_PATH_WINDOW_DAYS * DAY_MS;
+  return Math.abs(date.getTime() - APOPHIS_CLOSEST_APPROACH_MS) <= FLYBY_PATH_WINDOW_DAYS * DAY_MS;
 }
 
 // Keep roughly six-minute segments through closest approach, then distribute
@@ -59,7 +58,7 @@ export function createApophisSceneMapper() {
 
   const writePath = (date: Date, realScale: boolean, attribute: THREE.BufferAttribute, origin?: THREE.Vector3) => {
     const flybyPath = usesFixedApophisFlybyPath(date);
-    const time = flybyPath ? FLYBY_TIME : date.getTime();
+    const time = flybyPath ? APOPHIS_CLOSEST_APPROACH_MS : date.getTime();
     const before = Math.min(PATH_HALF_SPAN_DAYS, (time - APOPHIS_EPHEMERIS_START) / DAY_MS);
     const after = Math.min(PATH_HALF_SPAN_DAYS, (APOPHIS_EPHEMERIS_END - time) / DAY_MS);
     if (origin) {

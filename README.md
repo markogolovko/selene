@@ -37,7 +37,7 @@ This is an illustrative model: body sizes and orbital distances are compressed i
 
 Apophis uses bundled, offline JPL Horizons positions from 2026 through 2031, sampled densely around the April 2029 Earth flyby. Both views preserve the encounter distance and timing. Near Earth, the default view smoothly reduces Earth and the Moon to physical sizes and restores the Moon's physical distance; Apophis remains an enlarged marker without moving its trajectory. The Moon and Apophis share the same geometric J2000 coordinate frame. From the whole-system view, select Earth to frame the lunar system or Apophis to frame the close flyby; an existing closer user zoom is preserved. True scale uses all bodies' physical sizes. Outside the bundled range, Apophis falls back to a two-body orbit and is only illustrative.
 
-The calendar marks Apophis's April 13, 2029 close approach (21:46 UTC, displayed on its local calendar date). Clicking the event time starts a six-hour lead-in at 15 simulated minutes per second and focuses Apophis in the 3D view. Clicking the day alone keeps the calendar open, as with eclipses.
+The calendar marks Apophis's April 13, 2029 close approach (approximately 21:45 UTC, displayed on its local calendar date). The Apophis panel measures altitude above Earth using its equatorial radius, giving about 31,633 km at closest approach. Clicking the event time starts a six-hour lead-in at 15 simulated minutes per second and focuses Apophis in the 3D view. Clicking the day alone keeps the calendar open, as with eclipses.
 
 ## Project structure
 

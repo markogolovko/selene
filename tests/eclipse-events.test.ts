@@ -15,8 +15,8 @@ describe('astronomy events and lunar state', () => {
     expect(flybys).toHaveLength(1);
     const flyby = flybys[0];
     expect(flyby.label).toBe('Apophis Earth flyby');
-    expect(flyby.date.toISOString()).toBe('2029-04-13T21:46:00.000Z');
-    expect(eventPlaybackDate(flyby).toISOString()).toBe('2029-04-13T15:46:00.000Z');
+    expect(flyby.date.toISOString()).toBe('2029-04-13T21:45:04.000Z');
+    expect(eventPlaybackDate(flyby).toISOString()).toBe('2029-04-13T15:45:04.000Z');
     expect(flyby.date.getTime() - eventPlaybackDate(flyby).getTime()).toBe(6 * 3_600_000);
     expect(sameLocalDay(flyby.date, new Date(flyby.date.getFullYear(), flyby.date.getMonth(), flyby.date.getDate()))).toBe(true);
     expect(events.every((event, index) => index === 0 || events[index - 1].date <= event.date)).toBe(true);

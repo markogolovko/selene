@@ -1,9 +1,14 @@
 import * as THREE from 'three';
+import { KM_PER_AU } from 'astronomy-engine';
+import { findBody } from '../solar-data';
 import data from './apophis-ephemeris.json';
 import { DAY_MS } from './time';
 
 // Bundled Horizons vectors are Earth-centered, geometric, J2000 ecliptic,
 // in AU and AU/day. Hermite interpolation uses the supplied velocities.
+// Minimum of the bundled UTC trajectory, rounded to the nearest second.
+export const APOPHIS_CLOSEST_APPROACH_MS = Date.parse('2029-04-13T21:45:04Z');
+const earthRadiusKm = findBody('Earth').physicalRadiusKm;
 const samples = data.samples;
 export const APOPHIS_EPHEMERIS_START = samples[0][0];
 export const APOPHIS_EPHEMERIS_END = samples[samples.length - 1][0];
@@ -35,4 +40,9 @@ export function apophisGeocentricPosition(date: Date, target: THREE.Vector3): bo
     p0 * before[3] + v0 * before[6] + p1 * after[3] + v1 * after[6],
   );
   return true;
+}
+
+export function apophisAltitudeKm(date: Date): number | null {
+  const position = new THREE.Vector3();
+  return apophisGeocentricPosition(date, position) ? position.length() * KM_PER_AU - earthRadiusKm : null;
 }

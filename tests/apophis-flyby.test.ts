@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Body, GeoVector, RotateVector, Rotation_EQJ_ECL } from 'astronomy-engine';
-import { apophisGeocentricPosition } from '../lib/astronomy/apophis';
+import { APOPHIS_CLOSEST_APPROACH_MS, apophisAltitudeKm, apophisGeocentricPosition } from '../lib/astronomy/apophis';
 import { dateToSimulationDays } from '../lib/astronomy/time';
 import { findBody } from '../lib/solar-data';
 import { APOPHIS_PATH_POINT_COUNT, createApophisSceneMapper, usesFixedApophisFlybyPath } from '../lib/solar-system/apophis-path';
 import { apophisVisibleAtScale } from '../lib/solar-system/apophis-display';
 import { KILOMETERS_PER_AU, SCENE_AU, bodyRadius, initialOrbitalPhase, orbitalAngle, orbitalPosition } from '../lib/solar-system/orbit-math';
 
-const closest = new Date('2029-04-13T21:46:00Z');
+const closest = new Date(APOPHIS_CLOSEST_APPROACH_MS);
 
 function earthAt(date: Date): THREE.Vector3 {
   const earth = findBody('Earth');
@@ -67,8 +67,14 @@ describe('Apophis 2029 Earth flyby', () => {
     expect(apophisGeocentricPosition(closest, position)).toBe(true);
     const distanceKm = position.length() * KILOMETERS_PER_AU;
     // JPL SBDB CAD: https://ssd-api.jpl.nasa.gov/cad.api?des=99942&date-min=2029-04-13&date-max=2029-04-14
-    // Closest approach: 2029-Apr-13 21:46, 0.00025409091 au from Earth's center.
+    // Closest approach: 2029-Apr-13 21:46 TDB, 0.00025409091 au from Earth's center.
     expect(Math.abs(distanceKm - 38_011.46)).toBeLessThan(50);
+    const altitude = apophisAltitudeKm(closest)!;
+    expect(altitude).toBeCloseTo(31_633, 0);
+    for (const offset of [-1000, 1000]) {
+      expect(apophisAltitudeKm(new Date(closest.getTime() + offset))).toBeGreaterThan(altitude);
+    }
+    expect(apophisAltitudeKm(new Date('2040-01-01T00:00:00Z'))).toBeNull();
     const before = new THREE.Vector3(), after = new THREE.Vector3();
     apophisGeocentricPosition(new Date(closest.getTime() - 6 * 3_600_000), before);
     apophisGeocentricPosition(new Date(closest.getTime() + 6 * 3_600_000), after);
