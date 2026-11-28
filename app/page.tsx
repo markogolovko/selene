@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { t, locale, restoreLanguage, setLanguage, subscribeLanguage } from '@/lib/language';
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { flushSync } from 'react-dom';
 import { ArrowUpRight, Eye, EyeOff, Orbit } from 'lucide-react';
@@ -16,6 +18,8 @@ import { DEFAULT_OBSERVER, skyObservation, type ObserverLocation, type SkyTarget
 import { apophisFlybyEvent, eventPlaybackDate, type AstronomyEvent } from '@/lib/astronomy/events';
 
 export default function Home() {
+  const language = useSyncExternalStore(subscribeLanguage, locale, () => 'en');
+  useEffect(restoreLanguage, []);
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<SolarSystem | null>(null);
   const [selected, setSelected] = useState<BodyName | null>(null);
@@ -161,20 +165,20 @@ export default function Home() {
       <button
         className="interface-toggle-fallback"
         type="button"
-        aria-label={uiHidden ? 'Show interface' : 'Hide interface'}
+        aria-label={uiHidden ? t('Show interface') : t('Hide interface')}
         aria-pressed={uiHidden}
-        title={uiHidden ? 'Show interface' : 'Hide interface'}
+        title={uiHidden ? t('Show interface') : t('Hide interface')}
         onClick={() => setUiHidden((hidden) => !hidden)}
       >
-        {uiHidden ? <><Eye size={16} /><span>Show UI</span></> : <><EyeOff size={16} /><span>Hide UI</span></>}
+        {uiHidden ? <><Eye size={16} /><span>{t("Show UI")}</span></> : <><EyeOff size={16} /><span>{t("Hide UI")}</span></>}
       </button>
-      {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={`${selectedLandmark.landmark.name} landmark details`}>
-        <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label="Close landmark details">×</button>
-        <span>EARTH LANDMARK</span>
-        <h3>{selectedLandmark.landmark.name}</h3>
-        <p>{selectedLandmark.landmark.location}</p>
-        <p>{selectedLandmark.landmark.description}</p>
-        <small>{Math.abs(selectedLandmark.landmark.latitude).toFixed(4)}° {selectedLandmark.landmark.latitude >= 0 ? 'N' : 'S'} · {Math.abs(selectedLandmark.landmark.longitude).toFixed(4)}° {selectedLandmark.landmark.longitude >= 0 ? 'E' : 'W'}</small>
+      {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={language === 'uk' ? `Пам’ятка: ${t(selectedLandmark.landmark.name)}` : `${selectedLandmark.landmark.name} landmark details`}>
+        <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label={t("Close landmark details")}>×</button>
+        <span>{t("EARTH LANDMARK")}</span>
+        <h3>{t(selectedLandmark.landmark.name)}</h3>
+        <p>{t(selectedLandmark.landmark.location)}</p>
+        <p>{t(selectedLandmark.landmark.description)}</p>
+        <small>{Math.abs(selectedLandmark.landmark.latitude).toFixed(4)}° {selectedLandmark.landmark.latitude >= 0 ? t('N') : t('S')} · {Math.abs(selectedLandmark.landmark.longitude).toFixed(4)}° {selectedLandmark.landmark.longitude >= 0 ? t('E') : t('W')}</small>
       </dialog>}
       {observerActive && <EclipseObserverPanel
         currentDate={simulationNow}
@@ -191,12 +195,16 @@ export default function Home() {
         onClose={() => { stopSkyView(); engine.current?.focus('Earth'); }}
       />}
       <header className="masthead">
-        <Link className="wordmark" href="/" aria-label="Selene's space home"><Orbit size={27} strokeWidth={1.4} /> SELENE&apos;S SPACE</Link>
+        <Link className="wordmark" href="/" aria-label={t("Selene's space home")}><Orbit size={27} strokeWidth={1.4} /> SELENE&apos;S SPACE</Link>
+        <fieldset className="language-picker" aria-label={language === 'uk' ? 'Мова' : 'Language'}>
+          <button type="button" lang="en" aria-label="English" title="English" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
+          <button type="button" lang="uk" aria-label="Українська" title="Українська" aria-pressed={language === 'uk'} onClick={() => setLanguage('uk')}>UA</button>
+        </fieldset>
         <LightTravelPanel selected={selected} realScale={realScale} observerActive={observerActive} ready={ready} onSendLight={(from, to) => engine.current?.sendLight(from, to) ?? null} onClearLight={() => engine.current?.clearLight()} />
       </header>
       <section className="intro">
-        <h1>Solar system</h1>
-        <button className="earth-shortcut" onClick={() => focus('Earth')}>Explore Earth & Moon <ArrowUpRight size={16} /></button>
+        <h1>{t("Solar system")}</h1>
+        <button className="earth-shortcut" onClick={() => focus('Earth')}>{t("Explore Earth & Moon")} <ArrowUpRight size={16} /></button>
       </section>
       <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
         stopSkyView();
@@ -206,11 +214,11 @@ export default function Home() {
         setStarOverview(true);
       }} />
       <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />
-      {error && <div className="scene-message" role="alert">{error}</div>}
-      {!ready && !error && <output className="scene-message">Preparing your solar system…</output>}
+      {error && <div className="scene-message" role="alert">{t(error)}</div>}
+      {!ready && !error && <output className="scene-message">{t("Preparing your solar system…")}</output>}
       <footer className="bottom-area">
         <SimulationControls paused={paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={setPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={setSimulationDate} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
-        <div className="footer-meta"><span>Drag to orbit · Scroll to zoom</span></div>
+        <div className="footer-meta"><span>{t("Drag to orbit · Scroll to zoom")}</span></div>
       </footer>
     </main>
   );

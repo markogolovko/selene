@@ -1,3 +1,4 @@
+import { t, locale } from '../language';
 import * as THREE from 'three';
 import meridianData from '../earth-meridian-lengths.json';
 import type { Landmark } from './types';
@@ -82,7 +83,7 @@ export function readEarthGridAt(local: THREE.Vector3): EarthGridReading | null {
   const isLargest = showLatitude && value === 0;
   const isSmallest = !showLatitude && THREE.MathUtils.euclideanModulo(value, 180) === 0;
   const measurement = showLatitude
-    ? `${isLargest ? 'Largest circumference (equator)' : 'Parallel circumference'} · ${parallelCircumferenceKm(value).toLocaleString(undefined, { maximumFractionDigits: 3 })} km`
-    : `${isSmallest ? 'Smallest measured meridian loop' : 'Approx. terrain surface loop'} · ${physicalMeridianLengthKm(value).toLocaleString(undefined, { maximumFractionDigits: 0 })} km`;
-  return { label: `${Math.abs(value)}°${suffix} ${showLatitude ? 'latitude' : 'longitude'}`, className: isLargest ? 'largest' : isSmallest ? 'smallest' : '', measurement };
+    ? `${t(isLargest ? 'Largest circumference (equator)' : 'Parallel circumference')} · ${parallelCircumferenceKm(value).toLocaleString(locale(), { maximumFractionDigits: 3 })} ${t('km')}`
+    : `${t(isSmallest ? 'Smallest measured meridian loop' : 'Approx. terrain surface loop')} · ${physicalMeridianLengthKm(value).toLocaleString(locale(), { maximumFractionDigits: 0 })} ${t('km')}`;
+  return { label: `${Math.abs(value)}°${suffix && ' ' + t(suffix.trim())} ${t(showLatitude ? 'latitude' : 'longitude')}`, className: isLargest ? 'largest' : isSmallest ? 'smallest' : '', measurement };
 }

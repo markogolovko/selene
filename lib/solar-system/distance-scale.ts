@@ -1,6 +1,9 @@
+import { t, locale } from '../language';
 import { KILOMETERS_PER_AU, KILOMETERS_PER_LIGHT_YEAR, SCENE_AU } from './orbit-math';
 
 export type DistanceScale = { pixels: number; label: string };
+const ukPrecise = new Intl.NumberFormat('uk', { maximumSignificantDigits: 3 });
+const ukCompact = new Intl.NumberFormat('uk', { notation: 'compact', maximumSignificantDigits: 3 });
 const precise = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', compactDisplay: 'long', maximumSignificantDigits: 3 });
 
@@ -20,7 +23,9 @@ export function calculateDistanceScale(fovDegrees: number, viewportHeight: numbe
   const fraction = maximumValue / magnitude;
   const value = (fraction >= 5 ? 5 : fraction >= 2 ? 2 : 1) * magnitude;
   result.pixels = value * unitKilometers / kilometersPerPixel;
-  result.label = `${(!lightYears && value >= 1_000_000 ? compact : precise).format(value)} ${lightYears ? 'ly' : 'km'}`;
+  const abbreviated = !lightYears && value >= 1_000_000;
+  const formatter = locale() === 'uk' ? (abbreviated ? ukCompact : ukPrecise) : (abbreviated ? compact : precise);
+  result.label = `${formatter.format(value)} ${t(lightYears ? 'ly' : 'km')}`;
 }
 
 export function createDistanceScale(host: HTMLDivElement) {
@@ -38,13 +43,13 @@ export function createDistanceScale(host: HTMLDivElement) {
       element.hidden = observing;
       if (observing) return;
       bar.hidden = !realScale;
-      const heading = realScale ? 'PROJECTED SCALE AT VIEW CENTER' : 'COMPRESSED DISTANCES';
+      const heading = t(realScale ? 'PROJECTED SCALE AT VIEW CENTER' : 'COMPRESSED DISTANCES');
       if (caption.textContent !== heading) caption.textContent = heading;
       if (realScale) calculateDistanceScale(fov, height, distance, Math.min(160, width * 0.32), result);
-      const text = realScale ? result.label : 'Enable True scale to measure';
+      const text = realScale ? result.label : t('Enable True scale to measure');
       if (value.textContent !== text) {
         value.textContent = text;
-        element.setAttribute('aria-label', realScale ? `Distance scale: ${text} at view center` : 'Distances are compressed. Enable True scale to measure.');
+        element.setAttribute('aria-label', realScale ? (locale() === 'uk' ? `Масштаб у центрі кадру: ${text}` : `Distance scale: ${text} at view center`) : t('Distances are compressed. Enable True scale to measure.'));
       }
       if (realScale) bar.style.width = `${result.pixels.toFixed(2)}px`;
 

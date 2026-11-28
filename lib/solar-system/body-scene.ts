@@ -175,9 +175,8 @@ export function createBodyScene(options: {
     }
     mesh.userData.name = body.name; axialTilt.add(mesh);
     const label = document.createElement('button');
-    label.className = 'planet-label'; label.textContent = body.name;
+    label.className = 'planet-label';
     label.style.setProperty('--marker-color', body.color);
-    label.setAttribute('aria-label', `Focus ${body.name}`);
     label.onclick = () => { focus(body.name); onSelect(body.name); onLandmarkSelect(null); };
     labelLayer.appendChild(label);
     let ring: THREE.Mesh | null = null;

@@ -1,3 +1,4 @@
+import { locale, t } from '../language';
 import { Body as AstronomyBody, Equator, Horizon, Observer } from 'astronomy-engine';
 
 export type SkyTarget = 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune';
@@ -14,6 +15,10 @@ export function skyObservation(date: Date, location: ObserverLocation, target: S
   const observer = new Observer(location.latitude, location.longitude, 0);
   const equator = Equator(astronomyBodyForTarget(target), date, observer, true, true);
   const altitude = Horizon(date, observer, equator.ra, equator.dec, 'normal').altitude;
+  if (locale() === 'uk') {
+    const angle = Math.abs(altitude).toLocaleString('uk', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return { visible: altitude > 0, status: `${t(target)}: ${angle}° ${altitude > 0 ? 'над горизонтом' : 'під горизонтом'}.` };
+  }
   return altitude > 0
     ? { visible: true, status: `${target} is ${altitude.toFixed(1)}° above the horizon.` }
     : { visible: false, status: `${target} is ${Math.abs(altitude).toFixed(1)}° below the horizon.` };

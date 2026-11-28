@@ -1,5 +1,7 @@
 'use client';
 
+import { t, locale } from '@/lib/language';
+
 import { useEffect, useState } from 'react';
 import { Crosshair, MapPin, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { SKY_TARGETS, type ObserverLocation, type SkyTarget } from '@/lib/astronomy/observer';
@@ -65,26 +67,26 @@ export function EclipseObserverPanel({ currentDate, location, target, freeLook, 
     });
   };
 
-  return <aside className="eclipse-observer-panel" aria-label="Earth sky observer controls">
+  return <aside className="eclipse-observer-panel" aria-label={t("Earth sky observer controls")}>
     <div className="observer-heading">
-      <div><span>EARTH SKY VIEW</span><strong>{freeLook ? 'Free camera' : `${target} from Earth`}</strong></div>
-      <button onClick={onClose} aria-label="Exit Earth observer view"><X size={17} /></button>
+      <div><span>{t("EARTH SKY VIEW")}</span><strong>{freeLook ? t('Free camera') : `${t(target)} ${t('from Earth')}`}</strong></div>
+      <button onClick={onClose} aria-label={t("Exit Earth observer view")}><X size={17} /></button>
     </div>
-    <p className="observer-time">Simulation time · {new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: presets[selectedPreset]?.timeZone ?? location.timeZone ?? 'UTC', timeZoneName: 'short' }).format(currentDate)}</p>
-    <label className="observer-place"><span><MapPin size={13} /> Viewing location</span><select value={selectedPreset >= 0 ? String(selectedPreset) : 'custom'} onChange={(change) => choosePreset(change.target.value)}>
-      {presets.map((preset, index) => <option key={`${preset.label}-${index}`} value={index}>{preset.label}</option>)}
-      <option value="custom">{selectedPreset < 0 && location.label !== 'Custom location' ? location.label : 'Custom coordinates'}</option>
+    <p className="observer-time">{t('Simulation time ·')} {new Intl.DateTimeFormat(locale(), { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: presets[selectedPreset]?.timeZone ?? location.timeZone ?? 'UTC', timeZoneName: 'short' }).format(currentDate)}</p>
+    <label className="observer-place"><span><MapPin size={13} /> {t("Viewing location")}</span><select value={selectedPreset >= 0 ? String(selectedPreset) : 'custom'} onChange={(change) => choosePreset(change.target.value)}>
+      {presets.map((preset, index) => <option key={`${preset.label}-${index}`} value={index}>{t(preset.label)}</option>)}
+      <option value="custom">{selectedPreset < 0 && location.label !== 'Custom location' ? t(location.label) : t('Custom coordinates')}</option>
     </select></label>
-    <label className="observer-target"><span>LOOK AT</span><div><select value={freeLook ? 'free' : target} onChange={(change) => onTargetChange(change.target.value as SkyTarget)}>
-      {freeLook && <option value="free" disabled>Free camera</option>}
-      {SKY_TARGETS.map((body) => <option key={body} value={body}>{body}</option>)}
-    </select><button type="button" onClick={onCenterTarget}><Crosshair size={12} /> Center</button><button type="button" onClick={onZoomOut} aria-label="Zoom sky map out" title="Zoom out"><ZoomOut size={13} /></button><button type="button" onClick={onZoomIn} aria-label="Zoom sky map in" title="Zoom in"><ZoomIn size={13} /></button></div></label>
+    <label className="observer-target"><span>{t("LOOK AT")}</span><div><select value={freeLook ? 'free' : target} onChange={(change) => onTargetChange(change.target.value as SkyTarget)}>
+      {freeLook && <option value="free" disabled>{t("Free camera")}</option>}
+      {SKY_TARGETS.map((body) => <option key={body} value={body}>{t(body)}</option>)}
+    </select><button type="button" onClick={onCenterTarget}><Crosshair size={12} /> {t("Center")}</button><button type="button" className="sky-zoom" onClick={onZoomOut} aria-label={t("Zoom sky map out")} title={t("Zoom out")}><ZoomOut size={13} /></button><button type="button" className="sky-zoom" onClick={onZoomIn} aria-label={t("Zoom sky map in")} title={t("Zoom in")}><ZoomIn size={13} /></button></div></label>
     <div className="observer-coordinates">
-      <label><span>LATITUDE</span><input type="number" min="-90" max="90" step="0.0001" value={latitude} onChange={(change) => setLatitude(change.target.value)} /></label>
-      <label><span>LONGITUDE</span><input type="number" min="-180" max="180" step="0.0001" value={longitude} onChange={(change) => setLongitude(change.target.value)} /></label>
-      <button onClick={apply}><Crosshair size={13} /> Apply</button>
+      <label><span>{t("LATITUDE")}</span><input type="number" min="-90" max="90" step="0.0001" value={latitude} onChange={(change) => setLatitude(change.target.value)} /></label>
+      <label><span>{t("LONGITUDE")}</span><input type="number" min="-180" max="180" step="0.0001" value={longitude} onChange={(change) => setLongitude(change.target.value)} /></label>
+      <button onClick={apply}><Crosshair size={13} /> {t("Apply")}</button>
     </div>
     <p className={`observer-status ${visible ? 'visible' : 'not-visible'}`}><i /> {status}</p>
-    <small>Drag to pan · Wheel or buttons to zoom · Dim markers are below the horizon</small>
+    <small>{t("Drag to pan · Wheel or buttons to zoom · Dim markers are below the horizon")}</small>
   </aside>;
 }

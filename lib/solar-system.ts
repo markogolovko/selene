@@ -1,3 +1,4 @@
+import { subscribeLanguage, t } from './language';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Body as AstronomyBody } from 'astronomy-engine';
@@ -30,7 +31,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
   host.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label', 'Three-dimensional solar system. Use the object list to select a world, or drag and scroll on this view.');
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 2500);
   const controls = new OrbitControls(camera, renderer.domElement);
   // Preserve page scrolling in the local explorer; dedicated sky and star
@@ -77,6 +78,15 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   };
   const bodyScene = createBodyScene({ scene, host, renderer, resources, realScale: () => realScale, lunarShadowUniforms, focus: (name) => focus(name), onSelect, onLandmarkSelect, onError });
   const { paths, objects, objectByName, orbitLines, earth, moon, refreshOrbitLines } = bodyScene;
+  function updateLanguage() {
+    renderer.domElement.setAttribute('aria-label', t('Three-dimensional solar system. Use the object list to select a world, or drag and scroll on this view.'));
+    for (const { body, label } of objects) {
+      label.textContent = t(body.name);
+      label.setAttribute('aria-label', `${t('Focus')} ${t(body.name)}`);
+    }
+  }
+  updateLanguage();
+  const unsubscribeLanguage = subscribeLanguage(updateLanguage);
   const interstellarMaximumDistance = objects.reduce((maximum, { body }) => isDistantStar(body) ? Math.max(maximum, orbitRadius(body, true) * 10) : maximum, 260);
   const lightPulse = createLightPulse(resources, renderer.getPixelRatio());
   scene.add(lightPulse.group);
@@ -321,7 +331,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     clearLight() { lightPulseFrom = null; lightPulseTo = null; lightPulse.group.visible = false; },
     reset() { days = dateToSimulationDays(new Date()); lightPulseFrom = null; lightPulseTo = null; lightPulse.group.visible = false; setEarthObserver(null); focus(null); },
     dispose() {
-      renderer.setAnimationLoop(null); observer.disconnect(); controls.dispose();
+      renderer.setAnimationLoop(null); unsubscribeLanguage(); observer.disconnect(); controls.dispose();
       mobileMedia.removeEventListener('change', updateTouchAction);
       sceneInput.dispose();
       observerView!.dispose();

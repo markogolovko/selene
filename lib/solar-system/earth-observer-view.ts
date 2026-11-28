@@ -1,3 +1,4 @@
+import { t } from '../language';
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { BodyName } from '../solar-data';
@@ -184,7 +185,7 @@ export function createEarthObserverView(options: {
     { label: 'S', azimuth: 180 }, { label: 'SW', azimuth: 225 }, { label: 'W', azimuth: 270 }, { label: 'NW', azimuth: 315 },
   ].map(({ label, azimuth }) => {
     const element = document.createElement('span'); element.className = 'compass-label'; element.textContent = label; element.hidden = true; host.appendChild(element);
-    return { element, azimuth: azimuth * degrees };
+    return { element, label, azimuth: azimuth * degrees };
   });
 
   const observerNorth = new THREE.Vector3(), observerEast = new THREE.Vector3(), observerNormal = new THREE.Vector3();
@@ -283,7 +284,8 @@ export function createEarthObserverView(options: {
     }
   };
   const updateCompass = () => {
-    compass.forEach(({ element, azimuth: compassAzimuth }) => {
+    compass.forEach(({ element, label, azimuth: compassAzimuth }) => {
+      if (element.textContent !== t(label)) element.textContent = t(label);
       if (!observer) { element.hidden = true; return; }
       compassDirection.copy(observerNorth).multiplyScalar(Math.cos(compassAzimuth));
       compassDirection.addScaledVector(observerEast, Math.sin(compassAzimuth)).normalize();

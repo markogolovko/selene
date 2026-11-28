@@ -1,6 +1,9 @@
 'use client';
 
+import { t, locale } from '@/lib/language';
+
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { uk } from 'react-day-picker/locale';
 import { CalendarDays, RotateCcw } from 'lucide-react';
 import { eventPlaybackDate, eventsForYear, sameLocalDay, type AstronomyEvent } from '@/lib/astronomy/events';
 import { Calendar } from '@/components/ui/calendar';
@@ -59,8 +62,9 @@ const CalendarEditor = memo(function CalendarEditor({ initialValue, onChange, on
 
   return (
     <>
-      <div className="time-popover-heading"><span>DATE & TIME</span><button onClick={setNow}><RotateCcw size={13} /> Set to now</button></div>
+      <div className="time-popover-heading"><span>{t("DATE & TIME")}</span><button onClick={setNow}><RotateCcw size={13} /> {t("Set to now")}</button></div>
       <Calendar
+        locale={locale() === 'uk' ? uk : undefined}
         mode="single"
         fixedWeeks
         month={month}
@@ -73,12 +77,12 @@ const CalendarEditor = memo(function CalendarEditor({ initialValue, onChange, on
         onSelect={selectDay}
         components={{
           MonthCaption: ({ className }) => <div className={`${className ?? ''} calendar-grid-caption`}>
-            <button type="button" onClick={() => setCaptionPicker(captionPicker === 'month' ? null : 'month')} aria-expanded={captionPicker === 'month'}>{new Intl.DateTimeFormat(undefined, { month: 'long' }).format(month)}</button>
+            <button type="button" onClick={() => setCaptionPicker(captionPicker === 'month' ? null : 'month')} aria-expanded={captionPicker === 'month'}>{new Intl.DateTimeFormat(locale(), { month: 'long' }).format(month)}</button>
             <button type="button" onClick={() => { setYearPageStart(Math.floor(month.getFullYear() / 20) * 20); setCaptionPicker(captionPicker === 'year' ? null : 'year'); }} aria-expanded={captionPicker === 'year'}>{month.getFullYear()}</button>
-            {captionPicker === 'month' && <div className="calendar-picker-panel month-grid" aria-label="Choose month">
-              {Array.from({ length: 12 }, (_, index) => <button type="button" key={index} className={index === month.getMonth() ? 'selected' : ''} onClick={() => { setMonth(new Date(month.getFullYear(), index, 1)); setCaptionPicker(null); }}>{new Intl.DateTimeFormat(undefined, { month: 'short' }).format(new Date(2020, index, 1))}</button>)}
+            {captionPicker === 'month' && <div className="calendar-picker-panel month-grid" aria-label={t("Choose month")}>
+              {Array.from({ length: 12 }, (_, index) => <button type="button" key={index} className={index === month.getMonth() ? 'selected' : ''} onClick={() => { setMonth(new Date(month.getFullYear(), index, 1)); setCaptionPicker(null); }}>{new Intl.DateTimeFormat(locale(), { month: 'short' }).format(new Date(2020, index, 1))}</button>)}
             </div>}
-            {captionPicker === 'year' && <div className="calendar-picker-panel year-picker" aria-label="Choose year">
+            {captionPicker === 'year' && <div className="calendar-picker-panel year-picker" aria-label={t("Choose year")}>
               <div><button type="button" disabled={yearPageStart <= 1900} onClick={() => setYearPageStart((year) => Math.max(1900, year - 20))}>←</button><span>{yearPageStart}–{Math.min(yearPageStart + 19, 2100)}</span><button type="button" disabled={yearPageStart + 20 > 2100} onClick={() => setYearPageStart((year) => Math.min(2080, year + 20))}>→</button></div>
               <section>{Array.from({ length: Math.min(20, 2101 - yearPageStart) }, (_, index) => yearPageStart + index).map((year) => <button type="button" key={year} className={year === month.getFullYear() ? 'selected' : ''} onClick={() => { setMonth(new Date(year, month.getMonth(), 1)); setCaptionPicker(null); }}>{year}</button>)}</section>
             </div>}
@@ -99,28 +103,28 @@ const CalendarEditor = memo(function CalendarEditor({ initialValue, onChange, on
           asteroidFlyby: 'calendar-asteroid-flyby',
         }}
       />
-      <div className="calendar-legend" aria-label="Astronomical event legend">
-        <span><i className="equinox" /> Equinox</span><span><i className="solstice" /> Solstice</span>
-        <span><i className="solar-eclipse" /> Solar eclipse (global)</span><span><i className="lunar-eclipse" /> Lunar eclipse</span>
-        <span><i className="asteroid-flyby" /> Asteroid flyby</span>
+      <div className="calendar-legend" aria-label={t("Astronomical event legend")}>
+        <span><i className="equinox" /> {t("Equinox")}</span><span><i className="solstice" /> {t("Solstice")}</span>
+        <span><i className="solar-eclipse" /> {t("Solar eclipse (global)")}</span><span><i className="lunar-eclipse" /> {t("Lunar eclipse")}</span>
+        <span><i className="asteroid-flyby" /> {t("Asteroid flyby")}</span>
       </div>
       <div className="selected-date-events" aria-live="polite">
         {selectedEvents.map((event) => {
           const isEclipse = event.kind === 'solar-eclipse' || event.kind === 'lunar-eclipse';
           const observation = event.kind === 'solar-eclipse' ? event.observation : undefined;
           const isFlyby = event.kind === 'asteroid-flyby';
-          const action = isFlyby ? `View ${event.label}, six hours before closest approach` : observation ? `${event.label} from ${observation.location.label}, five minutes before local first contact` : `Set simulation to ${isEclipse ? `the ${event.approximateStart ? 'approximate ' : ''}start of ` : ''}${event.label}`;
+          const action = isFlyby ? `View ${event.label}, six hours before closest approach` : observation ? `${event.label} from ${t(observation.location.label)}, five minutes before local first contact` : `Set simulation to ${isEclipse ? `the ${event.approximateStart ? 'approximate ' : ''}start of ` : ''}${event.label}`;
           const timePrefix = observation || isFlyby ? 'View from ' : event.approximateStart ? 'Approx. start ' : isEclipse ? 'Starts ' : '';
           const eventTime = observation
-            ? new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: observation.location.timeZone ?? 'UTC', timeZoneName: 'short' }).format(observation.date)
-            : new Intl.DateTimeFormat(undefined, { timeStyle: 'short', ...(!sameLocalDay(event.date, eventPlaybackDate(event)) ? { dateStyle: 'medium' as const } : {}) }).format(eventPlaybackDate(event));
+            ? new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit', timeZone: observation.location.timeZone ?? 'UTC', timeZoneName: 'short' }).format(observation.date)
+            : new Intl.DateTimeFormat(locale(), { timeStyle: 'short', ...(!sameLocalDay(event.date, eventPlaybackDate(event)) ? { dateStyle: 'medium' as const } : {}) }).format(eventPlaybackDate(event));
 
           return <div className="selected-date-event" key={`${event.kind}-${event.date.toISOString()}`}>
-            <button className="event-time-button" onClick={() => selectEvent(event)} aria-label={observation ? `View ${action}` : action}><i className={event.kind} /><span>{event.label}</span><time>{timePrefix}{eventTime}{observation ? ` · ${observation.location.label}` : isFlyby ? ' · 6h before closest' : ''}</time></button>
+            <button className="event-time-button" onClick={() => selectEvent(event)} aria-label={locale() === 'uk' ? `${t(event.label)} · ${t(timePrefix)}${eventTime}` : observation ? `View ${action}` : action}><i className={event.kind} /><span>{t(event.label)}</span><time>{t(timePrefix)}{eventTime}{observation ? ` · ${t(observation.location.label)}` : isFlyby ? t(' · 6h before closest') : ''}</time></button>
           </div>;
         })}
       </div>
-      <label className="simulation-time-input"><span>TIME</span><input type="time" step="1" value={timeInputValue(pickerDate)} onChange={(event) => selectTime(event.target.value)} /></label>
+      <label className="simulation-time-input"><span>{t("TIME")}</span><input type="time" step="1" value={timeInputValue(pickerDate)} onChange={(event) => selectTime(event.target.value)} /></label>
     </>
   );
 });
@@ -139,8 +143,8 @@ export function SimulationTimePicker({ value, onChange, onEventView }: Simulatio
     onEventViewRef.current(event);
     setOpen(false);
   }, []);
-  const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(value);
-  const timeLabel = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' }).format(value);
+  const dateLabel = new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(value);
+  const timeLabel = new Intl.DateTimeFormat(locale(), { timeStyle: 'medium' }).format(value);
 
   return (
     <Popover open={open} onOpenChange={(nextOpen, details) => {
@@ -148,9 +152,9 @@ export function SimulationTimePicker({ value, onChange, onEventView }: Simulatio
       setOpen(nextOpen);
       if (nextOpen) setEditorValue(value);
     }}>
-      <PopoverTrigger className="simulation-time-trigger" aria-label={`Time: ${dateLabel}, ${timeLabel}`}>
+      <PopoverTrigger className="simulation-time-trigger" aria-label={`${t('Time')}: ${dateLabel}, ${timeLabel}`}>
         <CalendarDays size={17} />
-        <span><small>TIME</small><strong>{dateLabel}</strong></span>
+        <span><small>{t("TIME")}</small><strong>{dateLabel}</strong></span>
         <time dateTime={value.toISOString()}>{timeLabel}</time>
       </PopoverTrigger>
       <PopoverContent className="simulation-time-popover" align="center" side="top" sideOffset={10}>
