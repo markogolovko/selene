@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import { ArrowUpRight, Eye, EyeOff, Orbit } from 'lucide-react';
 import { EclipseObserverPanel } from '@/components/eclipse-observer-panel';
 import { ObjectBrowser } from '@/components/solar-system/object-browser';
+import { LightGravityPanel } from '@/components/solar-system/light-gravity-panel';
 import { BodyDetails } from '@/components/solar-system/body-details';
 import { SimulationControls, SPEED_STOPS } from '@/components/solar-system/simulation-controls';
 import { type BodyName } from '@/lib/solar-data';
@@ -191,13 +192,11 @@ export default function Home() {
         onClose={() => { stopSkyView(); engine.current?.focus('Earth'); }}
       />}
       <header className="masthead">
-        <Link className="wordmark" href="/" aria-label="Selene's space home"><Orbit size={27} strokeWidth={1.4} /> SELENE&apos;S SPACE<span className="edition"> / 01</span></Link>
-        <span className="live-status"><i /> Solar system explorer</span>
+        <Link className="wordmark" href="/" aria-label="Selene's space home"><Orbit size={27} strokeWidth={1.4} /> SELENE&apos;S SPACE</Link>
+        <LightGravityPanel selected={selected} gravityField={gravityField} setGravityField={setGravityField} realScale={realScale} observerActive={observerActive} ready={ready} onSendRay={() => engine.current?.sendGrazingRay()} onSendLight={(from, to) => engine.current?.sendLight(from, to) ?? null} onClearLight={() => engine.current?.clearLight()} />
       </header>
       <section className="intro">
-        <p className="eyebrow">OUR COSMIC NEIGHBORHOOD</p>
-        <h1>The solar system<span>.</span></h1>
-        <p>A star. Eight planets. Countless perspectives.</p>
+        <h1>Solar system</h1>
         <button className="earth-shortcut" onClick={() => focus('Earth')}>Explore Earth & Moon <ArrowUpRight size={16} /></button>
       </section>
       <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
@@ -207,12 +206,12 @@ export default function Home() {
         engine.current?.focusStars();
         setStarOverview(true);
       }} />
-      <BodyDetails onSendRay={() => engine.current?.sendGrazingRay()} gravityField={gravityField} setGravityField={setGravityField} selected={selected} simulationNow={simulationNow} realScale={realScale} uiHidden={uiHidden} onToggleUi={() => setUiHidden((hidden) => !hidden)} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} ready={ready} onSendLight={(from, to) => engine.current?.sendLight(from, to) ?? null} onClearLight={() => engine.current?.clearLight()} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />
+      <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />
       {error && <div className="scene-message" role="alert">{error}</div>}
       {!ready && !error && <output className="scene-message">Preparing your solar system…</output>}
       <footer className="bottom-area">
         <SimulationControls paused={paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={setPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={setSimulationDate} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setGravityField(false); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
-        <div className="footer-meta"><span>DRAG TO ORBIT <b>·</b> SCROLL TO ZOOM <b>·</b> CLICK TO EXPLORE</span><span>WEBGL <i /> LIVE SIMULATION</span></div>
+        <div className="footer-meta"><span>Drag to orbit · Scroll to zoom</span></div>
       </footer>
     </main>
   );

@@ -1,5 +1,6 @@
 - [x] Add moon shadow on Earth
 - [x] Visualize spatial curvature and gravitational light bending
+ - [ ] does earth bending space?
 - [x] Check planes of orbit for all planets and moons
 - [ ] Add place to add comments with new features requests and bugs
 - [ ] Refactor css
