@@ -1,5 +1,5 @@
 - [x] Add moon shadow on Earth
-- [ ] Add gravitational field visualization
+- [x] Visualize spatial curvature and gravitational light bending
 - [x] Check planes of orbit for all planets and moons
 - [ ] Add place to add comments with new features requests and bugs
 - [ ] Refactor css
@@ -7,3 +7,5 @@
 - [ ] Add routes of historical main space missions like Apollo, Voyager, Artémis, cassini, parker solar probe
 - [x] add proxima centauri
 - [ ] other nearby stars with their planets
+- [ ] add languages 
+- [ ] clean ui, move ray casting to a separate component

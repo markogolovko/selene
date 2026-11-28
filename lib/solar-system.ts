@@ -7,6 +7,7 @@ import { lunarCoordinates as calculateLunarCoordinates, moonPhaseFromAngle, clas
 import { bodyRadius as calculateBodyRadius, orbitRadius, orbitalAngle, orbitalPosition, KILOMETERS_PER_AU, SCENE_AU } from './solar-system/orbit-math';
 import { createFocusCameraController } from './solar-system/camera-controller';
 import { astronomyBodyForTarget, SKY_TARGETS, type SkyTarget } from './astronomy/observer';
+import { createGravityField } from './solar-system/gravity-field';
 import { createResourceRegistry } from './solar-system/resources';
 import { createCelestialMapper } from './solar-system/celestial-mapper';
 import { createBodyScene, updateBodyScene, updateBodyLabels } from './solar-system/body-scene';
@@ -74,6 +75,8 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     uSunRadius: { value: 1 },
     uEclipseStrength: { value: 0 },
   };
+  const gravityField = createGravityField(resources);
+  scene.add(gravityField.group);
   const bodyScene = createBodyScene({ scene, host, renderer, resources, realScale: () => realScale, lunarShadowUniforms, focus: (name) => focus(name), onSelect, onLandmarkSelect, onError });
   const { paths, objects, objectByName, orbitLines, earth, moon, refreshOrbitLines } = bodyScene;
   const interstellarMaximumDistance = objects.reduce((maximum, { body }) => isDistantStar(body) ? Math.max(maximum, orbitRadius(body, true) * 10) : maximum, 260);
@@ -240,6 +243,12 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     if (earthObserver) {
       observerView!.update(simulationDaysToDate(days));
     } else focusCamera.update(target, elapsed, now);
+    const fieldSource = options.gravityField && selected && !earthObserver ? objectByName.get(selected) : undefined;
+    gravityField.update(fieldSource?.mesh.visible ? fieldSource.body : undefined, options.paused ? 0 : elapsed);
+    if (fieldSource && gravityField.group.visible) {
+      gravityField.group.position.copy(fieldSource.group.position);
+      gravityField.group.scale.copy(fieldSource.mesh.scale);
+    }
     paths.visible = options.orbits && !earthObserver;
     orbitLines.forEach(({ body, line }) => {
       line.visible = options.orbits && !earthObserver && camera.far <= 2500 && body.name !== selected && objectByName.get(body.name)?.mesh.visible !== false && (!isSatellite(body) || selectedSystem === body.parent);
@@ -333,6 +342,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       lightWave.visible = true;
       return { distanceKm: distanceAu * KILOMETERS_PER_AU, travelSeconds: lightPulseTravelSeconds };
     },
+    sendGrazingRay() { gravityField.sendRay(); },
     clearLight() { lightPulseFrom = null; lightPulseTo = null; lightWave.visible = false; },
     reset() { days = dateToSimulationDays(new Date()); lightPulseFrom = null; lightPulseTo = null; lightWave.visible = false; setEarthObserver(null); focus(null); },
     dispose() {
