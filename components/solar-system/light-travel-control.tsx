@@ -80,9 +80,7 @@ function BodyPickerMenu({ label, value, query, realScale, onSearch, onChoose, on
   </div>;
 }
 
-export function LightTravelControl({ lens, onSendRay, selected, realScale, observerActive, ready, onSend, onClear }: {
-  lens: { arcseconds: number; bendGain: number } | null;
-  onSendRay: () => void;
+export function LightTravelControl({ selected, realScale, observerActive, ready, onSend, onClear }: {
   selected: BodyName | null;
   realScale: boolean;
   observerActive: boolean;
@@ -118,11 +116,6 @@ export function LightTravelControl({ lens, onSendRay, selected, realScale, obser
       onChoose={(name) => { if (openPicker === 'from') setSource({ selection: selected, from: name }); else setTo(name); setOpenPicker(null); setQuery(''); }} onClose={() => setOpenPicker(null)} />}
     {apophisUnavailable && <small className="light-travel-hint">Select Apophis in the explorer to enable its true-scale view.</small>}
     <button className="send-light-button" type="button" disabled={!ready || observerActive || from === to} onClick={send}>Send light pulse</button>
-    {lens && <div className="light-travel-result">
-      <button type="button" className="send-light-button" disabled={!ready} onClick={onSendRay}>Send ray past {selected}</button>
-      <span>Deflection at 1.2 body radii: {Number(lens.arcseconds.toPrecision(3))} arcseconds.</span>
-      <small>The gold ray bends toward {selected}. The dashed line follows its incoming direction. Bending is magnified {lens.bendGain.toLocaleString()}× and playback takes five seconds. Pause holds the ray.</small>
-    </div>}
     {observerActive && <small className="light-travel-hint">Close sky view to use the 3D route.</small>}
     {route && <div className="light-travel-result" aria-live="polite">
       <strong>{formatTravelTime(route.result.travelSeconds)}</strong>

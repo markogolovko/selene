@@ -3,7 +3,7 @@ import type { BodyName } from '../solar-data';
 export type Landmark = { name: string; location: string; latitude: number; longitude: number; description: string };
 export type LandmarkSelection = { landmark: Landmark; x: number; y: number } | null;
 export type EarthObserver = { latitude: number; longitude: number; target: BodyName };
-export type SolarSystemOptions = { paused: boolean; speed: number; orbits: boolean; gravityField?: boolean; labels: boolean; realScale: boolean };
+export type SolarSystemOptions = { paused: boolean; speed: number; orbits: boolean; labels: boolean; realScale: boolean };
 export type SolarSystemCallbacks = {
   onSelect: (name: BodyName | null) => void;
   onLandmarkSelect: (selection: LandmarkSelection) => void;
@@ -25,7 +25,6 @@ export interface SolarSystem {
   getMoonPhase(): MoonPhaseState;
   getEclipseState(): EclipseState;
   sendLight(from: BodyName, to: BodyName): LightTravel;
-  sendGrazingRay(): void;
   clearLight(): void;
   reset(): void;
   dispose(): void;
