@@ -33,6 +33,30 @@ function fixture(width: number, height: number) {
 }
 
 describe('interstellar overview', () => {
+  it('hides Eris behind Earth and restores its marker past the limb', () => {
+    const { camera, objects, scene } = fixture(375, 667);
+    const [earth, eris] = objects;
+    earth.body = findBody('Earth');
+    eris.body = findBody('Eris');
+    const radius = bodyRadius(earth.body, true);
+    earth.mesh.scale.setScalar(radius);
+    eris.mesh.scale.setScalar(bodyRadius(eris.body, true));
+    camera.near = radius * 0.08;
+    camera.updateProjectionMatrix();
+    camera.position.set(0, 0, 6 * radius);
+    camera.updateMatrixWorld();
+    eris.group.position.set(0, 0, -600);
+    const update = () => updateBodyLabels(scene, { camera, observerMarkers: new Map(), earthObserver: null,
+      selectedSystem: 'Earth', labels: true, realScale: true, width: 375, height: 667 });
+    update();
+    expect(eris.label.hidden).toBe(true);
+    expect(earth.label.hidden).toBe(false);
+    eris.group.position.x = 110;
+    update();
+    expect(eris.label.hidden).toBe(false);
+    expect(eris.label.classList.contains('object-marker')).toBe(true);
+  });
+
   it('changes the front-most marker when real OrbitControls rotate around the stars', () => {
     const { camera, scene, objects } = fixture(1280, 720);
     const controls = new OrbitControls(camera);

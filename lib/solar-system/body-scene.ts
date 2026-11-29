@@ -301,6 +301,33 @@ export function updateBodyScene(bodyScene: BodyScene, frame: {
   return selectedSystem;
 }
 
+const sightline = new THREE.Vector3();
+const toBlocker = new THREE.Vector3();
+const perpendicular = new THREE.Vector3();
+
+// DOM labels bypass the depth buffer. Hide a label only when a nearer
+// sphere covers the whole apparent disk, including its farthest limb.
+function fullyOccluded(item: SceneBody, objects: SceneBody[], camera: THREE.Camera): boolean {
+  sightline.subVectors(item.group.position, camera.position);
+  const distance = sightline.length();
+  if (distance <= item.mesh.scale.x) return false;
+  sightline.divideScalar(distance);
+  const targetSin = item.mesh.scale.x / distance;
+  const targetCos = Math.sqrt(1 - targetSin * targetSin);
+  for (const blocker of objects) {
+    if (blocker === item || !blocker.mesh.visible) continue;
+    toBlocker.subVectors(blocker.group.position, camera.position);
+    const blockerDistance = toBlocker.length();
+    const radius = blocker.mesh.scale.x;
+    if (blockerDistance >= distance || blockerDistance <= radius || toBlocker.dot(sightline) <= 0) continue;
+    const blockerSin = radius / blockerDistance;
+    if (blockerSin < targetSin) continue;
+    const margin = radius * targetCos - Math.sqrt(blockerDistance * blockerDistance - radius * radius) * targetSin;
+    if (perpendicular.crossVectors(toBlocker, sightline).lengthSq() <= margin * margin) return true;
+  }
+  return false;
+}
+
 export function updateBodyLabels(bodyScene: BodyScene, frame: {
   camera: THREE.Camera;
   observerMarkers: Map<BodyName, THREE.Sprite>;
@@ -314,14 +341,15 @@ export function updateBodyLabels(bodyScene: BodyScene, frame: {
   const { camera, observerMarkers, earthObserver, selectedSystem, labels, realScale, width, height } = frame;
   if (bodyScene.labelDepth) updateLabelDepth(camera, bodyScene.labelDepth);
   const interstellar = realScale && !earthObserver && (camera as THREE.PerspectiveCamera).far > 2500;
-  bodyScene.objects.forEach(({ body, group, mesh, label }) => {
+  bodyScene.objects.forEach((item) => {
+    const { body, group, mesh, label } = item;
     const star = body.name === 'Sun' || isDistantStar(body);
     label.classList.toggle('object-marker', false);
     if (interstellar && !star) { label.hidden = true; return; }
     if (!earthObserver) {
       const perspective = camera as THREE.PerspectiveCamera;
       projectDistantLabel(group.position, perspective, width, height, labelPlacement);
-      if (labelPlacement.offscreen) { label.hidden = true; return; }
+      if (!labels || !mesh.visible || labelPlacement.offscreen || (!interstellar && fullyOccluded(item, bodyScene.objects, camera))) { label.hidden = true; return; }
       const depth = -labelCameraSpace.copy(group.position).applyMatrix4(camera.matrixWorldInverse).z;
       const radiusPixels = mesh.scale.x * height / (2 * Math.max(depth, 1e-12) * Math.tan(perspective.getEffectiveFOV() * Math.PI / 360));
       const marker = (interstellar && star) || radiusPixels < 3;

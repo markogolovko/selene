@@ -160,8 +160,7 @@ export default function Home() {
   const displayedObserverStatus = skyObservation(simulationNow, observerLocation, observerTarget);
 
   return (
-    <main className={`observatory ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
-      <div className="space-viewport" ref={host} />
+    <>
       <button
         className="interface-toggle-fallback"
         type="button"
@@ -172,6 +171,8 @@ export default function Home() {
       >
         {uiHidden ? <><Eye size={16} /><span>{t("Show UI")}</span></> : <><EyeOff size={16} /><span>{t("Hide UI")}</span></>}
       </button>
+    <main className={`observatory ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
+      <div className="space-viewport" ref={host} />
       {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={language === 'uk' ? `Пам’ятка: ${t(selectedLandmark.landmark.name)}` : `${selectedLandmark.landmark.name} landmark details`}>
         <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label={t("Close landmark details")}>×</button>
         <span>{t("EARTH LANDMARK")}</span>
@@ -221,5 +222,6 @@ export default function Home() {
         <div className="footer-meta"><span>{t("Drag to orbit · Scroll to zoom")}</span></div>
       </footer>
     </main>
+    </>
   );
 }

@@ -223,8 +223,7 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 .interface-toggle:hover { border-color: #c4d5a4a8; background: #151d22; color: #dce8c8; }
 .interface-toggle-fallback { position: absolute; z-index: 40; top: 106px; right: 42px; display: none; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 11px; border: 1px solid #c4d5a44a; border-radius: 999px; background: #0b1118ed; color: #dce8c8; box-shadow: 0 8px 24px #0007; font-size: 11px; letter-spacing: 0.02em; }
 .interface-toggle-fallback:hover { border-color: #c4d5a4a8; background: #151d22; }
-.interface-hidden > :not(.space-viewport):not(.interface-toggle-fallback) { display: none !important; }
-.interface-hidden .interface-toggle-fallback, .eclipse-observer-active .interface-toggle-fallback { display: inline-flex; }
+.interface-hidden > :not(.space-viewport) { display: none !important; }
 @media (max-width: 1100px) {
   .masthead { padding: 0 26px; } .intro, .object-panel { left: 26px; }
   .detail-panel { right: 26px; width: 250px; } .bottom-area { left: 26px; right: 26px; } .object-panel { width: 190px; } .eclipse-observer-panel { right: 26px; } .interface-toggle-fallback { right: 26px; }
@@ -329,7 +328,19 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 @media (max-width: 700px) {
   .masthead { flex-basis: 64px; padding: 0 60px 0 16px; }
   .wordmark { font-size: 11px; }
-  .interface-toggle-fallback { right: 12px; }
+  .interface-toggle-fallback {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .interface-toggle-fallback[aria-pressed="true"] {
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+  }
+  .interface-toggle-fallback[aria-pressed="true"] span { display: inline; }
   .interface-toggle-fallback span { display: none; }
   .tools-panel { inset: 60px 12px auto auto; }
   .intro { min-height: 36svh; padding: 22px 20px; }
