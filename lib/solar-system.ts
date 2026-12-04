@@ -1,3 +1,6 @@
+import { SAROS_DAYS } from './astronomy/saros';
+import type { LunarCycle } from './astronomy/lunar-cycle';
+import { createLunarCycleGuide, lunarGuideRadius, studyOrbitScale } from './solar-system/lunar-cycle-guide';
 import { subscribeLanguage, t } from './language';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -56,12 +59,18 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   controls.enablePan = false;
   const home = new THREE.Vector3(0, 64, 89);
   camera.position.copy(home);
-  scene.add(new THREE.AmbientLight(0xb4c9e8, 0.32));
+  const ambientLight = new THREE.AmbientLight(0xb4c9e8, 0.32);
+  scene.add(ambientLight);
   const solarLight = new THREE.PointLight(0xfff1d9, 3.2, 0, 0);
   scene.add(solarLight);
   const proximaLight = new THREE.PointLight(0xffb195, 3.2, 20, 0);
   scene.add(proximaLight);
   const resources = createResourceRegistry();
+  const lunarGuide = createLunarCycleGuide(resources);
+  scene.add(lunarGuide.group);
+  let lunarCycle: LunarCycle | 'all' | null = null;
+  let cycleStartDay = 0;
+  const studyOffset = new THREE.Vector3();
   const distanceScale = createDistanceScale(host);
   const degrees = Math.PI / 180;
   let realScale = false;
@@ -135,6 +144,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     return classifySceneEclipse(earth.group.position, moon.group.position);
   };
   const { sunGlow, proximaGlow } = bodyScene;
+  const sun = objectByName.get('Sun')!;
   const proxima = objectByName.get('Proxima Centauri')!;
   let options: Options = { paused: false, speed: 12, orbits: true, labels: true, realScale: false };
   let days = dateToSimulationDays(new Date());
@@ -151,6 +161,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   observerView = createEarthObserverView({ scene, host, resources, realScale: () => realScale, camera, controls, bodyScene, mapper: celestialMapper, sceneNorth, origin, width: () => width, height: () => height, onFreeLook: onObserverFreeLook, lunarEclipseStrength: () => lunarShadowUniforms.uEclipseStrength.value });
   function updateBodies() {
     const earthObserver = observerView!.current;
+    sun.group.position.set(0, 0, 0);
     return updateBodyScene(bodyScene, {
       days, realScale, earthObserver, selected, lunarCoordinates, exactMoonPosition: earthObserver ? exactMoonPosition : displayMoonPosition, apophisPosition, exactBodyPosition,
       astronomyBodyForTarget: astronomyBodyForObserverTarget,
@@ -190,12 +201,22 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   controls.addEventListener('start', focusCamera.cancel);
   function resize() {
     width = host.clientWidth; height = host.clientHeight;
-    renderer.setSize(width, height); camera.aspect = width / height; camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+    camera.aspect = width / height;
+    // Keep the orbit centered in the open space while rendering behind
+    // the transparent sidebar across the entire desktop viewport.
+    if (lunarCycle && !mobileMedia.matches && width > 0 && height > 0) {
+      const sidebar = host.parentElement?.querySelector('.cycle-controls');
+      const sidebarWidth = sidebar ? width + host.getBoundingClientRect().left - sidebar.getBoundingClientRect().left : 0;
+      camera.setViewOffset(width, height, sidebarWidth / 2, 0, width, height);
+    } else {
+      camera.clearViewOffset();
+    }
   }
   const observer = new ResizeObserver(resize); observer.observe(host); resize();
   if (width < 700) camera.position.multiplyScalar(1.4);
   const sceneInput = bindSceneInput({
-    canvas: renderer.domElement, host, camera, bodyScene, observerView: observerView!,
+    canvas: renderer.domElement, host, camera, bodyScene, observerView: observerView!, selectionLocked: () => lunarCycle !== null,
     focus, zoomObserver: zoomEarthObserver,
     onSelect: (name) => { selected = name; onSelect(name); },
     onLandmarkSelect, onContextLost: () => { options.paused = true; }, onError,
@@ -204,9 +225,32 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   let firstFrame = true;
   renderer.setAnimationLoop((now) => {
     const elapsed = Math.min((now - previous) / 1000, 0.05); previous = now;
-    if (!document.hidden && !options.paused) days += elapsed * options.speed;
+    if (!document.hidden && !options.paused) {
+      days += elapsed * options.speed;
+      if (lunarCycle) days = THREE.MathUtils.clamp(days, cycleStartDay, cycleStartDay + SAROS_DAYS);
+    }
     const earthObserver = observerView!.current;
     const selectedSystem = updateBodies();
+    if (lunarCycle) {
+      studyOffset.copy(earth.group.position).multiplyScalar(studyOrbitScale - 1);
+      earth.group.position.add(studyOffset);
+      moon.group.position.add(studyOffset);
+      lunarShadowUniforms.uEarthPosition.value.add(studyOffset);
+      lunarShadowUniforms.uMoonPosition.value.add(studyOffset);
+      lunarShadowUniforms.uSunPosition.value.copy(studyOffset);
+      lunarGuide.update(lunarCycle, earth.group.position, moon.group.position, days - cycleStartDay);
+      // Keep the orbital coordinates and shadow inputs physical. Only the
+      // displayed spheres and the Sun's distance use the study scale.
+      earth.mesh.scale.setScalar(lunarGuideRadius * 0.21);
+      moon.mesh.scale.setScalar(lunarGuideRadius * 0.10);
+      sun.mesh.scale.setScalar(lunarGuideRadius * 0.29);
+
+      for (const item of objects) {
+        if (item !== earth && item !== moon && item !== sun) item.mesh.visible = false;
+        if (item.ring) item.ring.visible = false;
+      }
+    }
+    solarLight.position.copy(lunarCycle ? studyOffset : origin);
     solarLight.intensity = selectedSystem === 'Proxima Centauri' ? 0 : 3.2;
     proximaLight.position.copy(proxima.group.position);
     proximaLight.distance = realScale ? 2 : 20;
@@ -216,11 +260,11 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       // Use screen time for the arrival glow so fast playback still shows the hit.
       lightArrivalTime = progress === 1 ? lightArrivalTime ?? now : null;
       const opacity = lightArrivalTime === null ? 1 : 1 - THREE.MathUtils.smoothstep(now - lightArrivalTime, 250, 2000);
-      lightPulse.group.visible = !earthObserver && elapsedSimulationSeconds >= 0 && opacity > 0;
+      lightPulse.group.visible = !lunarCycle && !earthObserver && elapsedSimulationSeconds >= 0 && opacity > 0;
       if (lightPulse.group.visible) lightPulse.update(objectByName.get(lightPulseFrom)!, objectByName.get(lightPulseTo)!, progress, opacity);
     }
-    if (options.orbits && !earthObserver) bodyScene.rebaseFocusedOrbitLine(selected);
-    if (options.orbits && !earthObserver && (!Number.isFinite(moonOrbitDay) || Math.abs(days - moonOrbitDay) > 1 / 288)) {
+    if (!lunarCycle && options.orbits && !earthObserver) bodyScene.rebaseFocusedOrbitLine(selected);
+    if (options.orbits && !earthObserver && (!Number.isFinite(moonOrbitDay) || Math.abs(days - moonOrbitDay) > (lunarCycle ? 2 : 1 / 288))) {
       const date = simulationDaysToDate(days);
       writeMoonOrbitPath(date, moonOrbitMapper, realScale ? null : orbitRadius(moon.body, false), moonOrbitLine.geometry.getAttribute('position') as THREE.BufferAttribute);
       moonOrbitLine.geometry.computeBoundingSphere();
@@ -228,24 +272,25 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     }
     const apophisPathDate = simulationDaysToDate(days);
     const fixedApophisPath = usesFixedApophisFlybyPath(apophisPathDate);
-    if (options.orbits && !earthObserver && (!Number.isFinite(apophisOrbitDay) || fixedApophisPath !== apophisOrbitFixed || (!fixedApophisPath && Math.abs(days - apophisOrbitDay) > 1 / 288))) {
+    if (!lunarCycle && options.orbits && !earthObserver && (!Number.isFinite(apophisOrbitDay) || fixedApophisPath !== apophisOrbitFixed || (!fixedApophisPath && Math.abs(days - apophisOrbitDay) > 1 / 288))) {
       apophisMapper.writePath(apophisPathDate, realScale, apophisOrbitLine.geometry.getAttribute('position') as THREE.BufferAttribute, apophisOrbitLine.position);
       apophisOrbitLine.geometry.computeBoundingSphere();
       apophisOrbitDay = days;
       apophisOrbitFixed = fixedApophisPath;
     }
-    sunGlow.scale.setScalar(bodyRadius(objects[0].body) / objects[0].body.radius);
+    sunGlow.position.copy(sun.group.position);
+    sunGlow.scale.setScalar(sun.mesh.scale.x / sun.body.radius);
     sunGlow.visible = !observerView!.active;
     proximaGlow.position.copy(proxima.group.position);
     proximaGlow.scale.setScalar(bodyRadius(proxima.body) / objects[0].body.radius);
-    proximaGlow.visible = !observerView!.active;
+    proximaGlow.visible = !lunarCycle && !observerView!.active;
     const target = selected ? objectByName.get(selected)?.group.position ?? null : null;
     if (earthObserver) {
       observerView!.update(simulationDaysToDate(days));
-    } else focusCamera.update(target, elapsed, now);
-    paths.visible = options.orbits && !earthObserver;
+    } else focusCamera.update(lunarCycle ? origin : target, elapsed, now);
+    paths.visible = !lunarCycle && options.orbits && !earthObserver;
     orbitLines.forEach(({ body, line }) => {
-      line.visible = options.orbits && !earthObserver && camera.far <= 2500 && body.name !== selected && objectByName.get(body.name)?.mesh.visible !== false && (!isSatellite(body) || selectedSystem === body.parent);
+      line.visible = (!lunarCycle || body.name === 'Moon') && options.orbits && !earthObserver && camera.far <= 2500 && body.name !== selected && objectByName.get(body.name)?.mesh.visible !== false && (!isSatellite(body) || selectedSystem === body.parent);
     });
     if (!observerView!.active) {
       controls.zoomSpeed = navigationZoomSpeed(camera.position.distanceTo(controls.target), realScale);
@@ -262,6 +307,20 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   });
   return {
     focus,
+    setLunarCycle(kind) {
+      lunarCycle = kind;
+      lunarGuide.group.visible = Boolean(kind);
+      bodyScene.labelLayer.inert = Boolean(kind);
+      ambientLight.intensity = kind ? 0.7 : 0.32;
+      if (!kind) { camera.clearViewOffset(); return; }
+      cycleStartDay = days;
+      focus('Earth');
+      focusCamera.cancel();
+      controls.target.copy(earth.group.position);
+      const distance = lunarGuideRadius * 9.5 / Math.min(camera.aspect, 1);
+      camera.position.set(0.25, kind === 'all' ? 1.6 : kind === 'node' ? 0.16 : 1.7, 1).setLength(distance).add(controls.target);
+      controls.update();
+    },
     focusStars() {
       if (!realScale) return;
       if (observerView!.active) { observerView!.exitForFocus(); updateTouchAction(); }

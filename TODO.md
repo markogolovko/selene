@@ -2,7 +2,7 @@
 - [x] Check planes of orbit for all planets and moons
 - [ ] Add place to add comments with new features requests and bugs
 - [ ] Refactor css
-- [ ] Add info about number coincidences with planets and moons. Who built the moon appendix 
+- [ ] Add info about number coincidences with planets and moons. Who built the moon appendix, 936-939
 - [ ] Add routes of historical main space missions like Apollo, Voyager, Artémis, cassini, parker solar probe
 - [x] add proxima centauri
 - [ ] other nearby stars with their planets

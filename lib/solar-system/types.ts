@@ -1,3 +1,4 @@
+import type { LunarCycle } from '../astronomy/lunar-cycle';
 import type { BodyName } from '../solar-data';
 
 export type Landmark = { name: string; location: string; latitude: number; longitude: number; description: string };
@@ -16,6 +17,7 @@ export type EclipseState = { type: string; detail: string } | null;
 export type LightTravel = { distanceKm: number; travelSeconds: number };
 export interface SolarSystem {
   focus(name: BodyName | null): void;
+  setLunarCycle(kind: LunarCycle | 'all' | null): void;
   focusStars(): void;
   setEarthObserver(next: EarthObserver | null): void;
   zoomEarthObserver(delta: number): void;

@@ -31,6 +31,7 @@ export function calculateDistanceScale(fovDegrees: number, viewportHeight: numbe
 export function createDistanceScale(host: HTMLDivElement) {
   const element = document.createElement('div');
   element.className = 'distance-scale';
+  element.hidden = true;
   element.setAttribute('role', 'img');
   const caption = document.createElement('span'); caption.className = 'distance-scale-caption';
   const value = document.createElement('span'); value.className = 'distance-scale-value';
@@ -40,19 +41,15 @@ export function createDistanceScale(host: HTMLDivElement) {
   const result: DistanceScale = { pixels: 0, label: '' };
   return {
     update(fov: number, width: number, height: number, distance: number, realScale: boolean, observing: boolean) {
-      element.hidden = observing;
-      if (observing) return;
-      bar.hidden = !realScale;
-      const heading = t(realScale ? 'PROJECTED SCALE AT VIEW CENTER' : 'COMPRESSED DISTANCES');
+      element.hidden = observing || !realScale;
+      if (element.hidden) return;
+      const heading = t('PROJECTED SCALE AT VIEW CENTER');
       if (caption.textContent !== heading) caption.textContent = heading;
-      if (realScale) calculateDistanceScale(fov, height, distance, Math.min(160, width * 0.32), result);
-      const text = realScale ? result.label : t('Enable True scale to measure');
-      if (value.textContent !== text) {
-        value.textContent = text;
-        element.setAttribute('aria-label', realScale ? (locale() === 'uk' ? `Масштаб у центрі кадру: ${text}` : `Distance scale: ${text} at view center`) : t('Distances are compressed. Enable True scale to measure.'));
-      }
-      if (realScale) bar.style.width = `${result.pixels.toFixed(2)}px`;
-
+      calculateDistanceScale(fov, height, distance, Math.min(160, width * 0.32), result);
+      if (value.textContent !== result.label) value.textContent = result.label;
+      const description = locale() === 'uk' ? `Масштаб у центрі кадру: ${result.label}` : `Distance scale: ${result.label} at view center`;
+      if (element.getAttribute('aria-label') !== description) element.setAttribute('aria-label', description);
+      bar.style.width = `${result.pixels.toFixed(2)}px`;
     },
     dispose() { element.remove(); },
   };

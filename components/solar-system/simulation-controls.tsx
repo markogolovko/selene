@@ -15,7 +15,7 @@ export const SPEED_STOPS = [
   { daysPerSecond: 2, label: '2 DAYS / SEC' }, { daysPerSecond: 5, label: '5 DAYS / SEC' }, { daysPerSecond: 12, label: '12 DAYS / SEC' },
   { daysPerSecond: 25, label: '25 DAYS / SEC' }, { daysPerSecond: 50, label: '50 DAYS / SEC' }, { daysPerSecond: 100, label: '100 DAYS / SEC' },
 ] as const;
-export type SimulationControlsProps = { paused: boolean; reverseTime: boolean; setReverseTime: (value: boolean) => void; speedIndex: number; setPaused: (value: boolean) => void; setSpeedIndex: (value: number) => void; simulationNow: Date; setSimulationDate: (date: Date) => void; onEventView: (event: AstronomyEvent) => void; ready: boolean; orbits: boolean; labels: boolean; realScale: boolean; observerActive: boolean; setOrbits: (value: boolean) => void; setLabels: (value: boolean) => void; setRealScale: (value: boolean) => void; reset: () => void };
+export type SimulationControlsProps = { playbackOnly?: boolean; paused: boolean; reverseTime: boolean; setReverseTime: (value: boolean) => void; speedIndex: number; setPaused: (value: boolean) => void; setSpeedIndex: (value: number) => void; simulationNow: Date; setSimulationDate: (date: Date) => void; onEventView: (event: AstronomyEvent) => void; ready: boolean; orbits: boolean; labels: boolean; realScale: boolean; observerActive: boolean; setOrbits: (value: boolean) => void; setLabels: (value: boolean) => void; setRealScale: (value: boolean) => void; reset: () => void };
 export function SimulationControls(props: SimulationControlsProps) {
   const { paused, reverseTime, setReverseTime, speedIndex, setPaused, setSpeedIndex, simulationNow, setSimulationDate, onEventView, ready, orbits, labels, realScale, observerActive, setOrbits, setLabels, setRealScale, reset } = props;
   const speedLabel = t(SPEED_STOPS[speedIndex].label);
@@ -28,6 +28,7 @@ export function SimulationControls(props: SimulationControlsProps) {
         <Slider aria-labelledby="speed-label" aria-valuetext={locale() === 'uk' ? `${reverseTime ? 'Назад' : 'Уперед'} · ${speedLabel}` : `${reverseTime ? 'Backward' : 'Forward'} at ${speedLabel}`} value={[speedIndex]} min={0} max={SPEED_STOPS.length - 1} step={1} onValueChange={(value) => setSpeedIndex(Array.isArray(value) ? value[0] : value)} />
       </div>
     </div>
+    {!props.playbackOnly && <>
     {ready ? <SimulationTimePicker value={simulationNow} onChange={setSimulationDate} onEventView={onEventView} /> : <div className="simulation-time-placeholder"><span>{t("TIME")}</span><strong>{t("Preparing…")}</strong></div>}
     <div className="control-divider" />
     <div className="view-controls">
@@ -36,5 +37,6 @@ export function SimulationControls(props: SimulationControlsProps) {
       <div className="toggle-control"><label htmlFor="scale-toggle">{t("True scale")}</label><Switch id="scale-toggle" checked={realScale} disabled={observerActive} onCheckedChange={setRealScale} aria-label={t("Use real sizes and distances")} /></div>
       <button className="reset-button" onClick={reset} aria-label={t("Reset simulation")}><RotateCcw size={17} /></button>
     </div>
+    </>}
   </div>;
 }

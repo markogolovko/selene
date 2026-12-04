@@ -176,6 +176,7 @@ export function createBodyScene(options: {
     mesh.userData.name = body.name; axialTilt.add(mesh);
     const label = document.createElement('button');
     label.className = 'planet-label';
+    label.dataset.body = body.name;
     label.style.setProperty('--marker-color', body.color);
     label.onclick = () => { focus(body.name); onSelect(body.name); onLandmarkSelect(null); };
     labelLayer.appendChild(label);

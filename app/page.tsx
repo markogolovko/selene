@@ -5,9 +5,15 @@ import { t, locale, restoreLanguage, setLanguage, subscribeLanguage } from '@/li
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { flushSync } from 'react-dom';
-import { ArrowUpRight, Eye, EyeOff, Orbit } from 'lucide-react';
+import { Eye, EyeOff, Orbit } from 'lucide-react';
 import { EclipseObserverPanel } from '@/components/eclipse-observer-panel';
 import { ObjectBrowser } from '@/components/solar-system/object-browser';
+import { SearchGlobalSolarEclipse } from 'astronomy-engine';
+import { SAROS_DAYS } from '@/lib/astronomy/saros';
+import { DAY_MS } from '@/lib/astronomy/time';
+import { lunarCycleStops } from '@/lib/astronomy/lunar-cycle';
+import { LunarCycleControls, type CycleStudy } from '@/components/solar-system/lunar-cycle-controls';
+import { RelationshipsPanel } from '@/components/solar-system/relationships-panel';
 import { LightTravelPanel } from '@/components/solar-system/light-travel-panel';
 import { BodyDetails } from '@/components/solar-system/body-details';
 import { SimulationControls, SPEED_STOPS } from '@/components/solar-system/simulation-controls';
@@ -40,6 +46,8 @@ export default function Home() {
   const [observerTarget, setObserverTarget] = useState<SkyTarget>('Sun');
   const [uiHidden, setUiHidden] = useState(false);
   const [error, setError] = useState('');
+  const [studyPlaying, setStudyPlaying] = useState(false);
+  const [study, setStudy] = useState<CycleStudy | null>(null);
   const [ready, setReady] = useState(false);
   const speed = SPEED_STOPS[speedIndex].daysPerSecond * (reverseTime ? -1 : 1);
   const engineOptions = useRef({ paused, speed, orbits, labels, realScale });
@@ -49,6 +57,8 @@ export default function Home() {
     setObserverFreeLook(false);
   }, []);
   const focus = useCallback((name: BodyName | null) => {
+    engine.current?.setLunarCycle(null);
+    setStudy(null);
     setStarOverview(false);
     stopSkyView();
     setSelected(name);
@@ -65,7 +75,7 @@ export default function Home() {
   useEffect(() => {
     if (!host.current) return;
     try {
-      engine.current = createSolarSystem(host.current, (name) => { setSelected(name); setStarOverview(false); }, setSelectedLandmark, setError, () => {
+      engine.current = createSolarSystem(host.current, (name) => { engine.current?.setLunarCycle(null); setStudy(null); setSelected(name); setStarOverview(false); }, setSelectedLandmark, setError, () => {
         setSimulationNow(engine.current?.getDate() ?? new Date());
         setReady(true);
       }, () => setObserverFreeLook(true));
@@ -77,27 +87,73 @@ export default function Home() {
     return () => { engine.current?.dispose(); engine.current = null; };
   }, []);
   useEffect(() => {
-    const next = { paused, speed, orbits, labels, realScale };
+    const next = study ? { paused: !studyPlaying, speed, orbits: true, labels: true, realScale: true } : { paused, speed, orbits, labels, realScale };
     engineOptions.current = next;
     engine.current?.setOptions(next);
-  }, [paused, speed, orbits, labels, realScale]);
+  }, [paused, speed, orbits, labels, realScale, study, studyPlaying]);
   useEffect(() => {
     const timer = window.setInterval(() => {
       const currentDate = engine.current?.getDate();
       if (currentDate) setSimulationNow(currentDate);
+      if (study && currentDate) {
+        const boundary = reverseTime ? study.epoch.getTime() : study.epoch.getTime() + Math.round(SAROS_DAYS * DAY_MS);
+        if (reverseTime ? currentDate.getTime() <= boundary : currentDate.getTime() >= boundary - 1) setStudyPlaying(false);
+        return;
+      }
       const currentMoonPhase = engine.current?.getMoonPhase();
       if (currentMoonPhase) setMoonPhase(currentMoonPhase);
       setEclipse(engine.current?.getEclipseState() ?? null);
-    }, 1_000);
+    }, study ? 100 : 1_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [study, reverseTime]);
   useEffect(() => registerExplorerTool((name) => {
     if (!engine.current) throw new Error('The solar system is not ready.');
+    if (study) throw new Error('Return to the explorer before selecting another object.');
     flushSync(() => focus(name));
-  }), [focus]);
-  const setSimulationDate = (date: Date) => {
+  }), [focus, study]);
+  const setSimulationDate = useCallback((date: Date) => {
     engine.current?.setDate(date);
     setSimulationNow(date);
+  }, []);
+  const setStudyPaused = (value: boolean) => {
+    if (!study) return;
+    if (!value) {
+      const now = engine.current?.getDate().getTime() ?? simulationNow.getTime();
+      const start = study.epoch.getTime();
+      const end = start + Math.round(SAROS_DAYS * DAY_MS);
+      if (reverseTime && now <= start) setSimulationDate(new Date(end));
+      if (!reverseTime && now >= end - 1) setSimulationDate(study.epoch);
+    }
+    setStudyPlaying(!value);
+  };
+  const startStudy = () => {
+    const model = engine.current;
+    if (!model) return;
+    const originalDate = model.getDate();
+    const epoch = SearchGlobalSolarEclipse(originalDate).peak.date;
+    const stops = {
+      phase: lunarCycleStops('phase', epoch),
+      node: lunarCycleStops('node', epoch),
+      distance: lunarCycleStops('distance', epoch),
+    };
+    stopSkyView();
+    setSelected('Earth');
+    setStarOverview(false);
+    setSelectedLandmark(null);
+    model.setOptions({ paused: true, speed, orbits: true, labels: true, realScale: true });
+    setSimulationDate(epoch);
+    model.setLunarCycle('all');
+    setStudyPlaying(false);
+    setStudy({ stops, originalDate, epoch });
+  };
+  const endStudy = () => {
+    if (!study) return;
+    engine.current?.setLunarCycle(null);
+    setSimulationDate(study.originalDate);
+    flushSync(() => setStudy(null));
+    document.getElementById('relations')?.showPopover();
+    document.getElementById('saros-launch')?.focus();
+    engine.current?.focus('Earth');
   };
   const applyObserverLocation = (location: ObserverLocation, target: SkyTarget = observerTarget) => {
     setObserverLocation(location);
@@ -161,7 +217,7 @@ export default function Home() {
 
   return (
     <>
-      <button
+      {study ? <button type="button" className="study-back" onClick={endStudy} aria-label={t('Back to Sun & Moon relations')}>← {t('Back')}</button> : <button
         className="interface-toggle-fallback"
         type="button"
         aria-label={uiHidden ? t('Show interface') : t('Hide interface')}
@@ -170,8 +226,8 @@ export default function Home() {
         onClick={() => setUiHidden((hidden) => !hidden)}
       >
         {uiHidden ? <><Eye size={16} /><span>{t("Show UI")}</span></> : <><EyeOff size={16} /><span>{t("Hide UI")}</span></>}
-      </button>
-    <main className={`observatory ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
+      </button>}
+    <main className={`observatory ${study ? 'cycle-study-active' : ''} ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
       <div className="space-viewport" ref={host} />
       {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={language === 'uk' ? `Пам’ятка: ${t(selectedLandmark.landmark.name)}` : `${selectedLandmark.landmark.name} landmark details`}>
         <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label={t("Close landmark details")}>×</button>
@@ -205,8 +261,9 @@ export default function Home() {
       </header>
       <section className="intro">
         <h1>{t("Solar system")}</h1>
-        <button className="earth-shortcut" onClick={() => focus('Earth')}>{t("Explore Earth & Moon")} <ArrowUpRight size={16} /></button>
+        <RelationshipsPanel ready={ready} onStudy={startStudy} />
       </section>
+      {study && <LunarCycleControls study={study} date={simulationNow} onDate={date => { setStudyPlaying(false); setSimulationDate(date); }} />}
       <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
         stopSkyView();
         setSelected(null);
@@ -218,7 +275,7 @@ export default function Home() {
       {error && <div className="scene-message" role="alert">{t(error)}</div>}
       {!ready && !error && <output className="scene-message">{t("Preparing your solar system…")}</output>}
       <footer className="bottom-area">
-        <SimulationControls paused={paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={setPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={setSimulationDate} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
+        <SimulationControls playbackOnly={Boolean(study)} paused={study ? !studyPlaying : paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={study ? setStudyPaused : setPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={setSimulationDate} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
         <div className="footer-meta"><span>{t("Drag to orbit · Scroll to zoom")}</span></div>
       </footer>
     </main>

@@ -13,6 +13,7 @@ export function bindSceneInput(options: {
   camera: THREE.Camera;
   bodyScene: BodyScene;
   observerView: EarthObserverView;
+  selectionLocked: () => boolean;
   focus: (name: BodyName) => void;
   zoomObserver: (delta: number) => void;
   onSelect: (name: BodyName | null) => void;
@@ -24,7 +25,7 @@ export function bindSceneInput(options: {
   const pointer = new THREE.Vector2(), start = new THREE.Vector2(), end = new THREE.Vector2();
   let pointerLabel: BodyName | null = null;
   const labelPointerDown = (event: PointerEvent) => {
-    if (observerView.active || event.button !== 0) return;
+    if (options.selectionLocked() || observerView.active || event.button !== 0) return;
     const label = event.target instanceof Element ? event.target.closest('button.planet-label') : null;
     if (!label) { pointerLabel = null; return; }
     const item = bodyScene.objects.find((candidate) => candidate.label === label);
@@ -57,6 +58,7 @@ export function bindSceneInput(options: {
     gridTooltip.hidden = true;
   };
   const pointerMove = (event: PointerEvent) => {
+    if (options.selectionLocked()) { gridTooltip.hidden = true; return; }
     if (observerView.active) {
       observerView.moveDrag(event.clientX, event.clientY);
       gridTooltip.hidden = true;
@@ -82,6 +84,7 @@ export function bindSceneInput(options: {
       if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture?.(event.pointerId);
       return;
     }
+    if (options.selectionLocked()) { pointerLabel = null; return; }
     end.set(event.clientX, event.clientY);
     const clickedLabel = pointerLabel;
     pointerLabel = null;
