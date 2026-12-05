@@ -55,6 +55,7 @@ export function createLunarCycleGuide(resources: ResourceRegistry) {
     group.add(line);
     return { line, positions };
   }
+  const fixedLongitude = makeRay(0xe4e9ff);
   const sunlight = makeRay(0xffc569);
   const distance = makeRay(0x69e3bd);
   const crossing = makeRay(0x9bdcff);
@@ -93,7 +94,14 @@ export function createLunarCycleGuide(resources: ResourceRegistry) {
   ])), resources.material(new THREE.LineBasicMaterial({ color: 0xffffff }))));
   group.add(clock);
   const end = new THREE.Vector3();
-  return { group, update(kind: LunarCycle | 'all', earth: THREE.Vector3, moon: THREE.Vector3, elapsedDays = 0) {
+  return { group, setStartingLongitude(earth: THREE.Vector3, moon: THREE.Vector3) {
+    end.subVectors(moon, earth);
+    end.y = 0;
+    end.setLength(lunarGuideRadius * 1.65);
+    fixedLongitude.positions.setXYZ(1, end.x, 0, end.z);
+    fixedLongitude.positions.needsUpdate = true;
+  }, update(kind: LunarCycle | 'all' | 'months', earth: THREE.Vector3, moon: THREE.Vector3, elapsedDays = 0) {
+    fixedLongitude.line.visible = kind === 'months';
     clock.visible = kind === 'all';
     if (clock.visible) {
       for (let i = 0; i < hands.length; i++) hands[i].rotation.y = -2 * Math.PI * (elapsedDays / lunarCycles[i].days % 1);
@@ -101,8 +109,8 @@ export function createLunarCycleGuide(resources: ResourceRegistry) {
     group.position.copy(earth);
     earthOrbit.position.copy(earth).negate();
     plane.visible = kind === 'all' || kind === 'node';
-    sunlight.line.visible = kind === 'all' || kind === 'phase';
-    distance.line.visible = kind === 'all' || kind === 'distance';
+    sunlight.line.visible = kind === 'all' || kind === 'phase' || kind === 'months';
+    distance.line.visible = kind === 'all' || kind === 'distance' || kind === 'months';
     end.copy(earth).negate().setLength(lunarGuideRadius * 1.35);
     sunlight.positions.setXYZ(1, end.x, end.y, end.z);
     sunlight.positions.needsUpdate = true;

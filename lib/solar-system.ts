@@ -68,8 +68,9 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const resources = createResourceRegistry();
   const lunarGuide = createLunarCycleGuide(resources);
   scene.add(lunarGuide.group);
-  let lunarCycle: LunarCycle | 'all' | null = null;
+  let lunarCycle: LunarCycle | 'all' | 'months' | null = null;
   let cycleStartDay = 0;
+  let cycleEndDay = 0;
   const studyOffset = new THREE.Vector3();
   const distanceScale = createDistanceScale(host);
   const degrees = Math.PI / 180;
@@ -227,7 +228,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     const elapsed = Math.min((now - previous) / 1000, 0.05); previous = now;
     if (!document.hidden && !options.paused) {
       days += elapsed * options.speed;
-      if (lunarCycle) days = THREE.MathUtils.clamp(days, cycleStartDay, cycleStartDay + SAROS_DAYS);
+      if (lunarCycle) days = THREE.MathUtils.clamp(days, cycleStartDay, cycleEndDay);
     }
     const earthObserver = observerView!.current;
     const selectedSystem = updateBodies();
@@ -307,14 +308,16 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   });
   return {
     focus,
-    setLunarCycle(kind) {
+    setLunarCycle(kind, end) {
       lunarCycle = kind;
       lunarGuide.group.visible = Boolean(kind);
       bodyScene.labelLayer.inert = Boolean(kind);
       ambientLight.intensity = kind ? 0.7 : 0.32;
       if (!kind) { camera.clearViewOffset(); return; }
       cycleStartDay = days;
+      cycleEndDay = end ? dateToSimulationDays(end) : days + SAROS_DAYS;
       focus('Earth');
+      if (kind === 'months') lunarGuide.setStartingLongitude(earth.group.position, moon.group.position);
       focusCamera.cancel();
       controls.target.copy(earth.group.position);
       const distance = lunarGuideRadius * 9.5 / Math.min(camera.aspect, 1);

@@ -27,22 +27,22 @@ function ApparentSize() {
   </>;
 }
 
-type StudyProps = { ready: boolean; onStudy: () => void };
+type StudyProps = { ready: boolean; onStudy: (kind: 'saros' | 'months') => void };
 
 export function RelationshipsPanel(props: StudyProps) {
   const panel = useRef<HTMLElement>(null);
   return <>
-    <button type="button" className="relation-trigger" popoverTarget="relations">{t('Sun & Moon relations')}</button>
+    <button type="button" className="relation-trigger" popoverTarget="relations">{t('Sun, Earth & Moon')}</button>
     <section ref={panel} id="relations" className="tools-panel relations" popover="auto" aria-labelledby="relations-title">
-      <div className="tools-heading"><h2 id="relations-title">{t('Sun, Moon & Earth')}</h2>
+      <div className="tools-heading"><h2 id="relations-title">{t('Sun, Earth & Moon')}</h2>
         <button type="button" popoverTarget="relations" popoverTargetAction="hide" aria-label={t('Close')}><X size={16} /></button>
       </div>
-      <button id="saros-launch" type="button" className="relation-study-button" disabled={!props.ready} onClick={() => {
+      {(['saros', 'months'] as const).map(kind => <button key={kind} id={kind + '-launch'} type="button" className="relation-study-button" disabled={!props.ready} onClick={() => {
         panel.current?.hidePopover();
-        props.onStudy();
+        props.onStudy(kind);
       }}>
-        {t('Saros cycle')} <span>{t('3D model')} <ArrowUpRight size={16} aria-hidden="true" /></span>
-      </button>
+        {t(kind === 'saros' ? 'Saros cycle' : 'One orbit, two kinds of month')} <span>{t('3D model')} <ArrowUpRight size={16} aria-hidden="true" /></span>
+      </button>)}
       <ApparentSize />
     </section>
   </>;

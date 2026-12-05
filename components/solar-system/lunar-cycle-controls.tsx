@@ -14,7 +14,7 @@ const cycles = [
   { kind: 'distance', label: 'Earth–Moon distance', events: ['Closest approach', 'Farthest point', 'Next closest approach'] },
 ] as const;
 
-export type CycleStudy = { stops: Record<LunarCycle, [Date, Date, Date]>; originalDate: Date; epoch: Date };
+export type CycleStudy = { kind: 'saros'; end: Date; stops: Record<LunarCycle, [Date, Date, Date]>; originalDate: Date; epoch: Date };
 
 export function LunarCycleControls({ study, date, onDate }: {
   study: CycleStudy; date: Date; onDate: (date: Date) => void;

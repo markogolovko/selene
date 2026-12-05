@@ -17,7 +17,7 @@ export type EclipseState = { type: string; detail: string } | null;
 export type LightTravel = { distanceKm: number; travelSeconds: number };
 export interface SolarSystem {
   focus(name: BodyName | null): void;
-  setLunarCycle(kind: LunarCycle | 'all' | null): void;
+  setLunarCycle(kind: LunarCycle | 'all' | 'months' | null, end?: Date): void;
   focusStars(): void;
   setEarthObserver(next: EarthObserver | null): void;
   zoomEarthObserver(delta: number): void;

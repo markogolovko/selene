@@ -1,6 +1,6 @@
-import { EclipticGeoMoon, MoonPhase } from 'astronomy-engine';
+import { EclipticGeoMoon, GeoMoon, RotateVector, Rotation_EQJ_ECL, MoonPhase } from 'astronomy-engine';
 import { describe, expect, it } from 'vitest';
-import { lunarCycleStops, lunarDistanceCycleTurn } from '../lib/astronomy/lunar-cycle';
+import { lunarCycleStops, lunarMonthStops, lunarDistanceCycleTurn } from '../lib/astronomy/lunar-cycle';
 import { DAY_MS } from '../lib/astronomy/time';
 
 describe('lunar orbit study', () => {
@@ -13,6 +13,20 @@ describe('lunar orbit study', () => {
       expect(Math.min(phase, 360 - phase)).toBeLessThan(0.01);
     }
     expect(MoonPhase(middle)).toBeCloseTo(180, 2);
+  });
+  it('returns to its starting stellar longitude before the next new moon', () => {
+    const [start, stellar, end] = lunarMonthStops(from);
+    const longitude = (date: Date) => {
+      const moon = RotateVector(Rotation_EQJ_ECL(), GeoMoon(date));
+      return Math.atan2(moon.y, moon.x);
+    };
+    expect(longitude(stellar)).toBeCloseTo(longitude(start), 5);
+    expect((stellar.getTime() - start.getTime()) / DAY_MS).toBeGreaterThan(26);
+    expect(stellar.getTime()).toBeLessThan(end.getTime());
+    for (const date of [start, end]) {
+      const phase = MoonPhase(date);
+      expect(Math.min(phase, 360 - phase)).toBeLessThan(0.01);
+    }
   });
   it('alternates ascending and descending crossings', () => {
     lunarCycleStops('node', from).forEach((date, i) => {

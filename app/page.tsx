@@ -11,7 +11,8 @@ import { ObjectBrowser } from '@/components/solar-system/object-browser';
 import { SearchGlobalSolarEclipse } from 'astronomy-engine';
 import { SAROS_DAYS } from '@/lib/astronomy/saros';
 import { DAY_MS } from '@/lib/astronomy/time';
-import { lunarCycleStops } from '@/lib/astronomy/lunar-cycle';
+import { LunarMonths, type MonthStudy } from '@/components/solar-system/lunar-months';
+import { lunarCycleStops, lunarMonthStops } from '@/lib/astronomy/lunar-cycle';
 import { LunarCycleControls, type CycleStudy } from '@/components/solar-system/lunar-cycle-controls';
 import { RelationshipsPanel } from '@/components/solar-system/relationships-panel';
 import { LightTravelPanel } from '@/components/solar-system/light-travel-panel';
@@ -47,7 +48,7 @@ export default function Home() {
   const [uiHidden, setUiHidden] = useState(false);
   const [error, setError] = useState('');
   const [studyPlaying, setStudyPlaying] = useState(false);
-  const [study, setStudy] = useState<CycleStudy | null>(null);
+  const [study, setStudy] = useState<CycleStudy | MonthStudy | null>(null);
   const [ready, setReady] = useState(false);
   const speed = SPEED_STOPS[speedIndex].daysPerSecond * (reverseTime ? -1 : 1);
   const engineOptions = useRef({ paused, speed, orbits, labels, realScale });
@@ -96,7 +97,7 @@ export default function Home() {
       const currentDate = engine.current?.getDate();
       if (currentDate) setSimulationNow(currentDate);
       if (study && currentDate) {
-        const boundary = reverseTime ? study.epoch.getTime() : study.epoch.getTime() + Math.round(SAROS_DAYS * DAY_MS);
+        const boundary = reverseTime ? study.epoch.getTime() : study.end.getTime();
         if (reverseTime ? currentDate.getTime() <= boundary : currentDate.getTime() >= boundary - 1) setStudyPlaying(false);
         return;
       }
@@ -120,39 +121,47 @@ export default function Home() {
     if (!value) {
       const now = engine.current?.getDate().getTime() ?? simulationNow.getTime();
       const start = study.epoch.getTime();
-      const end = start + Math.round(SAROS_DAYS * DAY_MS);
+      const end = study.end.getTime();
       if (reverseTime && now <= start) setSimulationDate(new Date(end));
       if (!reverseTime && now >= end - 1) setSimulationDate(study.epoch);
     }
     setStudyPlaying(!value);
   };
-  const startStudy = () => {
+  const startStudy = (kind: 'saros' | 'months') => {
     const model = engine.current;
     if (!model) return;
     const originalDate = model.getDate();
-    const epoch = SearchGlobalSolarEclipse(originalDate).peak.date;
-    const stops = {
-      phase: lunarCycleStops('phase', epoch),
-      node: lunarCycleStops('node', epoch),
-      distance: lunarCycleStops('distance', epoch),
-    };
+    let next: CycleStudy | MonthStudy;
+    if (kind === 'months') {
+      const [epoch, sidereal, end] = lunarMonthStops(originalDate);
+      next = { kind, originalDate, epoch, sidereal, end };
+    } else {
+      const epoch = SearchGlobalSolarEclipse(originalDate).peak.date;
+      const stops = {
+        phase: lunarCycleStops('phase', epoch),
+        node: lunarCycleStops('node', epoch),
+        distance: lunarCycleStops('distance', epoch),
+      };
+      next = { kind, originalDate, epoch, stops, end: new Date(epoch.getTime() + Math.round(SAROS_DAYS * DAY_MS)) };
+    }
     stopSkyView();
     setSelected('Earth');
     setStarOverview(false);
     setSelectedLandmark(null);
     model.setOptions({ paused: true, speed, orbits: true, labels: true, realScale: true });
-    setSimulationDate(epoch);
-    model.setLunarCycle('all');
+    setSimulationDate(next.epoch);
+    model.setLunarCycle(kind === 'months' ? 'months' : 'all', next.end);
     setStudyPlaying(false);
-    setStudy({ stops, originalDate, epoch });
+    setStudy(next);
   };
+  const seekStudy = (date: Date) => { setStudyPlaying(false); setSimulationDate(date); };
   const endStudy = () => {
     if (!study) return;
     engine.current?.setLunarCycle(null);
     setSimulationDate(study.originalDate);
     flushSync(() => setStudy(null));
     document.getElementById('relations')?.showPopover();
-    document.getElementById('saros-launch')?.focus();
+    document.getElementById(study.kind + '-launch')?.focus();
     engine.current?.focus('Earth');
   };
   const applyObserverLocation = (location: ObserverLocation, target: SkyTarget = observerTarget) => {
@@ -217,7 +226,7 @@ export default function Home() {
 
   return (
     <>
-      {study ? <button type="button" className="study-back" onClick={endStudy} aria-label={t('Back to Sun & Moon relations')}>← {t('Back')}</button> : <button
+      {study ? <button type="button" className="study-back" onClick={endStudy} aria-label={t('Back to Sun, Earth & Moon')}>← {t('Back')}</button> : <button
         className="interface-toggle-fallback"
         type="button"
         aria-label={uiHidden ? t('Show interface') : t('Hide interface')}
@@ -263,7 +272,8 @@ export default function Home() {
         <h1>{t("Solar system")}</h1>
         <RelationshipsPanel ready={ready} onStudy={startStudy} />
       </section>
-      {study && <LunarCycleControls study={study} date={simulationNow} onDate={date => { setStudyPlaying(false); setSimulationDate(date); }} />}
+      {study?.kind === 'saros' && <LunarCycleControls study={study} date={simulationNow} onDate={seekStudy} />}
+      {study?.kind === 'months' && <LunarMonths study={study} date={simulationNow} onDate={seekStudy} />}
       <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
         stopSkyView();
         setSelected(null);
