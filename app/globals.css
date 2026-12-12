@@ -40,6 +40,8 @@ h1 { font-weight: 400; font-size: clamp(28px, 3.1vw, 47px); letter-spacing: -0.0
 h1 span { color: #c4d5a4; }
 .intro > p:last-of-type { color: #959caa; font-size: 14px; }
 .relation-trigger { text-decoration: underline; text-underline-offset: 4px; pointer-events: auto; font-size: 14px; color: #d6e3c0; background: transparent; border: 0; padding: 8px 0; margin-top: 5px; }
+.explorer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.spaceflights-trigger { display: inline-flex; align-items: center; gap: 6px; }
 .object-panel { position: absolute; top: 332px; bottom: 178px; left: 42px; width: 198px; overflow: hidden; }
 .object-panel-list { height: 100%; overflow-y: auto; padding: 0 6px 44px 0; scrollbar-width: thin; scrollbar-color: #4d5867 transparent; }
 .object-scroll-cue { position: absolute; z-index: 1; right: 6px; bottom: 0; left: 0; display: flex; align-items: flex-end; justify-content: center; gap: 5px; height: 40px; padding-bottom: 6px; background: linear-gradient(180deg, transparent, #070a10 48%); color: #96a18c; font-size: 9px; letter-spacing: 0.1em; pointer-events: none; }
@@ -158,12 +160,13 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 .calendar-picker-panel.month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .calendar-picker-panel.year-picker > div { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; margin-bottom: 7px; color: #8f9aaa; font-size: 11px; text-align: center; }
 .calendar-picker-panel.year-picker > section { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.calendar-equinox button::after, .calendar-solstice button::after, .calendar-solar-eclipse button::after, .calendar-lunar-eclipse button::after, .calendar-asteroid-flyby button::after { content: ''; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; border-radius: 50%; transform: translateX(-50%); }
+.calendar-equinox button::after, .calendar-solstice button::after, .calendar-solar-eclipse button::after, .calendar-lunar-eclipse button::after, .calendar-asteroid-flyby button::after, .calendar-spaceflight button::after { content: ''; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; border-radius: 50%; transform: translateX(-50%); }
 .calendar-equinox button::after { background: #79caa3; }
 .calendar-solstice button::after { background: #e7c36c; }
 .calendar-solar-eclipse button::after { background: #ef8a55; box-shadow: 0 0 5px #ef8a55; }
 .calendar-lunar-eclipse button::after { background: #a996e8; box-shadow: 0 0 5px #a996e8; }
 .calendar-asteroid-flyby button::after { background: #76c9e8; box-shadow: 0 0 5px #76c9e8; }
+.calendar-spaceflight button::after { background: #f0adbe; box-shadow: 0 0 5px #f0adbe; }
 .calendar-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; padding: 10px 5px; border-top: 1px solid #ffffff12; border-bottom: 1px solid #ffffff12; color: #8f99a8; font-size: 10px; }
 .calendar-legend span { display: flex; align-items: center; gap: 6px; }
 .calendar-legend i, .selected-date-events i { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; }
@@ -172,12 +175,14 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 .calendar-legend .solar-eclipse, .selected-date-events .solar-eclipse { background: #ef8a55; }
 .calendar-legend .lunar-eclipse, .selected-date-events .lunar-eclipse { background: #a996e8; }
 .calendar-legend .asteroid-flyby, .selected-date-events .asteroid-flyby { background: #76c9e8; }
+.calendar-legend .spaceflight, .selected-date-events .spaceflight { background: #f0adbe; }
+.spaceflight-picker { display: block; width: 100%; margin: 6px 0; padding: 5px 8px; border: 1px solid #ffffff20; border-radius: 5px; background: #111821; color: #d7dfce; font-size: 12px; color-scheme: dark; }
 .selected-date-events { display: grid; align-content: start; gap: 6px; min-height: 76px; max-height: 118px; overflow-y: auto; padding: 8px 5px; }
 .selected-date-event { display: grid; grid-template-columns: 1fr; align-items: stretch; overflow: hidden; border-radius: 5px; background: #ffffff05; }
 .selected-date-events button { display: flex; align-items: center; gap: 7px; border: 0; color: #d9dfd0; font-size: 11px; }
 .selected-date-events button:hover { background: #ffffff0c; }
 .event-time-button { min-width: 0; flex-wrap: wrap; padding: 8px 12px; background: transparent; text-align: left; }
-.selected-date-events time { margin-left: auto; color: #929cad; font-variant-numeric: tabular-nums; }
+.selected-date-events time, .event-play-label { margin-left: auto; color: #929cad; font-variant-numeric: tabular-nums; }
 .simulation-time-input { display: flex; align-items: center; justify-content: space-between; padding: 8px 5px 1px; color: #8994a4; font-size: 11px; letter-spacing: 0.1em; }
 .simulation-time-input input { width: 126px; padding: 5px 7px; border: 1px solid #ffffff1f; border-radius: 5px; background: #ffffff08; color: #dce4d2; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; color-scheme: dark; }
 .control-divider { height: 30px; width: 1px; background: #ffffff18; }
@@ -310,6 +315,12 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 .tools-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .tools-heading h2 { font-size: 18px; font-weight: 500; }
 .tools-heading button { width: 32px; height: 32px; }
+.spaceflight-details h3 { margin: 14px 0 6px; font-size: 16px; font-weight: 500; }
+.spaceflight-details > p:not(.eyebrow) { margin: 0 0 8px; }
+.spaceflight-details > .mission-date:not(.eyebrow) { color: #b9c9a3; }
+.mission-status { display: block; color: #a0a9b8; font-size: 13px; }
+.mission-sources { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.mission-sources a { color: #c4d5a4; text-decoration: underline; text-underline-offset: 3px; }
 .tools-panel .toggle-control { justify-content: space-between; }
 .tools-panel > p { margin: 7px 0; color: #a0a9b8; font-size: 12px; line-height: 1.5; }
 .tools-panel .light-travel { margin: 16px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid #ffffff20; border-radius: 0; background: transparent; }
@@ -401,6 +412,8 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 .relations .tools-heading { margin-bottom: 12px; }
 .relation-study-button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; padding: 9px 12px; border: 1px solid #c4d5a467; border-radius: 6px; background: #c4d5a420; color: #e1edcf; font-size: 13px; }
 .relation-study-button span { display: flex; align-items: center; gap: 6px; color: #b7bfcd; }
+.relation-study-button .spaceflight-list-name { align-items: flex-start; flex-direction: column; gap: 3px; text-align: left; color: #e1edcf; }
+.spaceflight-list-name time { color: #b7bfcd; font-size: 11px; }
 .relation-study-button:hover { background: #c4d5a433; }
 .relation-study-button:disabled { opacity: .5; cursor: default; }
 .relations h3 { margin: 20px 0 6px; font-size: 19px; }
@@ -486,4 +499,9 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 
 .tools-panel.relations { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .study-actions button[aria-pressed=true] { background: #c4d5a4; color: #141a21; }
+.spaceflight-active .earth-grid-tooltip { display: none; }
+@media (max-width: 700px) {
+  .observatory:not(.interface-hidden, .cycle-study-active) .space-viewport { transition: bottom 550ms ease; }
+  .spaceflight-active:not(.interface-hidden) .space-viewport { bottom: 32svh; pointer-events: auto; }
+}
 

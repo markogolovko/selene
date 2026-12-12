@@ -5,7 +5,7 @@ import { t, locale } from '@/lib/language';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { uk } from 'react-day-picker/locale';
 import { CalendarDays, RotateCcw } from 'lucide-react';
-import { eventPlaybackDate, eventsForYear, sameLocalDay, type AstronomyEvent } from '@/lib/astronomy/events';
+import { eventPlaybackDate, eventsForYear, sameLocalDay, spaceflightEvents, type AstronomyEvent } from '@/lib/astronomy/events';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -63,6 +63,17 @@ const CalendarEditor = memo(function CalendarEditor({ initialValue, onChange, on
   return (
     <>
       <div className="time-popover-heading"><span>{t("DATE & TIME")}</span><button onClick={setNow}><RotateCcw size={13} /> {t("Set to now")}</button></div>
+      <select className="spaceflight-picker" aria-label={t('Jump to spaceflight')} value="" onChange={(event) => {
+        const flight = spaceflightEvents.find((item) => item.mission === event.target.value);
+        if (!flight) return;
+        const date = new Date(flight.date);
+        setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+        setPickerDate(date);
+        setCaptionPicker(null);
+      }}>
+        <option value="">{t('Spaceflights')}</option>
+        {spaceflightEvents.map((flight) => <option key={flight.mission} value={flight.mission}>{t(flight.label)} · {flight.date.getFullYear()}</option>)}
+      </select>
       <Calendar
         locale={locale() === 'uk' ? uk : undefined}
         mode="single"
@@ -94,6 +105,7 @@ const CalendarEditor = memo(function CalendarEditor({ initialValue, onChange, on
           solarEclipse: eventDates('solar-eclipse'),
           lunarEclipse: eventDates('lunar-eclipse'),
           asteroidFlyby: eventDates('asteroid-flyby'),
+          spaceflight: eventDates('spaceflight'),
         }}
         modifiersClassNames={{
           equinox: 'calendar-equinox',
@@ -101,15 +113,22 @@ const CalendarEditor = memo(function CalendarEditor({ initialValue, onChange, on
           solarEclipse: 'calendar-solar-eclipse',
           lunarEclipse: 'calendar-lunar-eclipse',
           asteroidFlyby: 'calendar-asteroid-flyby',
+          spaceflight: 'calendar-spaceflight',
         }}
       />
       <div className="calendar-legend" aria-label={t("Astronomical event legend")}>
         <span><i className="equinox" /> {t("Equinox")}</span><span><i className="solstice" /> {t("Solstice")}</span>
         <span><i className="solar-eclipse" /> {t("Solar eclipse (global)")}</span><span><i className="lunar-eclipse" /> {t("Lunar eclipse")}</span>
         <span><i className="asteroid-flyby" /> {t("Asteroid flyby")}</span>
+        <span><i className="spaceflight" /> {t("Spaceflight")}</span>
       </div>
       <div className="selected-date-events" aria-live="polite">
         {selectedEvents.map((event) => {
+          if (event.kind === 'spaceflight') return <div className="selected-date-event" key={event.mission}>
+            <button type="button" className="event-time-button" onClick={() => selectEvent(event)}>
+              <i className={event.kind} /><span>{t(event.label)}</span><span className="event-play-label">{t('Play flight')}</span>
+            </button>
+          </div>;
           const isEclipse = event.kind === 'solar-eclipse' || event.kind === 'lunar-eclipse';
           const observation = event.kind === 'solar-eclipse' ? event.observation : undefined;
           const isFlyby = event.kind === 'asteroid-flyby';

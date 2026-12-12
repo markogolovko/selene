@@ -8,4 +8,6 @@
 - [ ] other nearby stars with their planets
 - [x] Add English and Ukrainian language options
 - [x] clean ui, move ray casting to a separate component
-- [ ] fix unnatural movement of sun during view from Earth
+- [x] fix unnatural movement of sun during view from Earth
+- [ ] add satellites data
+- [ ] refactor languages handling

@@ -23,6 +23,9 @@ import { createSolarSystem, type LandmarkSelection, type SolarSystem } from '@/l
 import { registerExplorerTool } from '@/lib/explorer-tool';
 import { DEFAULT_OBSERVER, skyObservation, type ObserverLocation, type SkyTarget } from '@/lib/astronomy/observer';
 import { apophisFlybyEvent, eventPlaybackDate, type AstronomyEvent } from '@/lib/astronomy/events';
+import { VOSTOK_END_MS, VOSTOK_LAUNCH_MS } from '@/lib/astronomy/vostok';
+import { VostokMission } from '@/components/solar-system/vostok-mission';
+import { SpaceflightsPanel } from '@/components/solar-system/spaceflights-panel';
 
 export default function Home() {
   const language = useSyncExternalStore(subscribeLanguage, locale, () => 'en');
@@ -49,15 +52,21 @@ export default function Home() {
   const [error, setError] = useState('');
   const [studyPlaying, setStudyPlaying] = useState(false);
   const [study, setStudy] = useState<CycleStudy | MonthStudy | null>(null);
+  const [vostokActive, setVostokActive] = useState(false);
   const [ready, setReady] = useState(false);
   const speed = SPEED_STOPS[speedIndex].daysPerSecond * (reverseTime ? -1 : 1);
   const engineOptions = useRef({ paused, speed, orbits, labels, realScale });
+  const stopVostok = useCallback(() => {
+    engine.current?.setVostokFlight(false);
+    setVostokActive(false);
+  }, []);
   const stopSkyView = useCallback(() => {
     engine.current?.setEarthObserver(null);
     setObserverActive(false);
     setObserverFreeLook(false);
   }, []);
   const focus = useCallback((name: BodyName | null) => {
+    stopVostok();
     engine.current?.setLunarCycle(null);
     setStudy(null);
     setStarOverview(false);
@@ -71,12 +80,12 @@ export default function Home() {
       engine.current?.setOptions(next);
     }
     engine.current?.focus(name);
-  }, [stopSkyView]);
+  }, [stopSkyView, stopVostok]);
 
   useEffect(() => {
     if (!host.current) return;
     try {
-      engine.current = createSolarSystem(host.current, (name) => { engine.current?.setLunarCycle(null); setStudy(null); setSelected(name); setStarOverview(false); }, setSelectedLandmark, setError, () => {
+      engine.current = createSolarSystem(host.current, (name) => { stopVostok(); engine.current?.setLunarCycle(null); setStudy(null); setSelected(name); setStarOverview(false); }, setSelectedLandmark, setError, () => {
         setSimulationNow(engine.current?.getDate() ?? new Date());
         setReady(true);
       }, () => setObserverFreeLook(true));
@@ -86,7 +95,7 @@ export default function Home() {
       setError('This browser could not start WebGL. Try a browser with hardware acceleration enabled.');
     }
     return () => { engine.current?.dispose(); engine.current = null; };
-  }, []);
+  }, [stopVostok]);
   useEffect(() => {
     const next = study ? { paused: !studyPlaying, speed, orbits: true, labels: true, realScale: true } : { paused, speed, orbits, labels, realScale };
     engineOptions.current = next;
@@ -96,6 +105,7 @@ export default function Home() {
     const timer = window.setInterval(() => {
       const currentDate = engine.current?.getDate();
       if (currentDate) setSimulationNow(currentDate);
+      if (vostokActive && reverseTime && currentDate && currentDate.getTime() <= VOSTOK_LAUNCH_MS) setPaused(true);
       if (study && currentDate) {
         const boundary = reverseTime ? study.epoch.getTime() : study.end.getTime();
         if (reverseTime ? currentDate.getTime() <= boundary : currentDate.getTime() >= boundary - 1) setStudyPlaying(false);
@@ -104,9 +114,9 @@ export default function Home() {
       const currentMoonPhase = engine.current?.getMoonPhase();
       if (currentMoonPhase) setMoonPhase(currentMoonPhase);
       setEclipse(engine.current?.getEclipseState() ?? null);
-    }, study ? 100 : 1_000);
+    }, study || vostokActive ? 100 : 1_000);
     return () => window.clearInterval(timer);
-  }, [study, reverseTime]);
+  }, [study, reverseTime, vostokActive]);
   useEffect(() => registerExplorerTool((name) => {
     if (!engine.current) throw new Error('The solar system is not ready.');
     if (study) throw new Error('Return to the explorer before selecting another object.');
@@ -116,6 +126,27 @@ export default function Home() {
     engine.current?.setDate(date);
     setSimulationNow(date);
   }, []);
+  const startVostok = () => {
+    const model = engine.current;
+    if (!model) return;
+    setSimulationDate(new Date(VOSTOK_LAUNCH_MS));
+    focus('Earth');
+    model.setVostokFlight(true, () => setVostokActive(false));
+    const playbackOptions = { ...engineOptions.current, paused: false, speed: SPEED_STOPS[1].daysPerSecond };
+    engineOptions.current = playbackOptions;
+    model.setOptions(playbackOptions);
+    setVostokActive(true);
+    setPaused(false);
+    setReverseTime(false);
+    setSpeedIndex(1);
+  };
+  const setExplorerPaused = (value: boolean) => {
+    if (!value && vostokActive) {
+      const now = engine.current?.getDate().getTime() ?? simulationNow.getTime();
+      if (reverseTime && now <= VOSTOK_LAUNCH_MS) setSimulationDate(new Date(VOSTOK_END_MS));
+    }
+    setPaused(value);
+  };
   const setStudyPaused = (value: boolean) => {
     if (!study) return;
     if (!value) {
@@ -130,6 +161,7 @@ export default function Home() {
   const startStudy = (kind: 'saros' | 'months') => {
     const model = engine.current;
     if (!model) return;
+    stopVostok();
     const originalDate = model.getDate();
     let next: CycleStudy | MonthStudy;
     if (kind === 'months') {
@@ -175,6 +207,7 @@ export default function Home() {
     engine.current?.setEarthObserver({ latitude: observerLocation.latitude, longitude: observerLocation.longitude, target });
   };
   const viewSkyFromEarth = () => {
+    stopVostok();
     const target: SkyTarget = 'Sun';
     setObserverActive(true);
     setObserverFreeLook(false);
@@ -203,6 +236,11 @@ export default function Home() {
     engine.current?.zoomEarthObserver(-43);
   };
   const viewCalendarEvent = (event: AstronomyEvent) => {
+    if (event.kind === 'spaceflight' && event.mission === 'vostok-1') {
+      startVostok();
+      return;
+    }
+    stopVostok();
     if (event.kind === 'solar-eclipse' && event.observation) {
       viewSolarEclipse(event);
       return;
@@ -236,7 +274,7 @@ export default function Home() {
       >
         {uiHidden ? <><Eye size={16} /><span>{t("Show UI")}</span></> : <><EyeOff size={16} /><span>{t("Hide UI")}</span></>}
       </button>}
-    <main className={`observatory ${study ? 'cycle-study-active' : ''} ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
+    <main className={`observatory ${study ? 'cycle-study-active' : ''} ${vostokActive ? 'spaceflight-active' : ''} ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
       <div className="space-viewport" ref={host} />
       {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={language === 'uk' ? `Пам’ятка: ${t(selectedLandmark.landmark.name)}` : `${selectedLandmark.landmark.name} landmark details`}>
         <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label={t("Close landmark details")}>×</button>
@@ -270,22 +308,28 @@ export default function Home() {
       </header>
       <section className="intro">
         <h1>{t("Solar system")}</h1>
-        <RelationshipsPanel ready={ready} onStudy={startStudy} />
+        <div className="explorer-links">
+          <RelationshipsPanel ready={ready} onStudy={startStudy} />
+          <SpaceflightsPanel ready={ready && !error} onPlay={viewCalendarEvent} />
+        </div>
       </section>
       {study?.kind === 'saros' && <LunarCycleControls study={study} date={simulationNow} onDate={seekStudy} />}
       {study?.kind === 'months' && <LunarMonths study={study} date={simulationNow} onDate={seekStudy} />}
       <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
+        stopVostok();
         stopSkyView();
         setSelected(null);
         setSelectedLandmark(null);
         engine.current?.focusStars();
         setStarOverview(true);
       }} />
-      <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />
+      {vostokActive
+        ? <VostokMission landed={simulationNow.getTime() >= VOSTOK_END_MS - 1} />
+        : <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />}
       {error && <div className="scene-message" role="alert">{t(error)}</div>}
       {!ready && !error && <output className="scene-message">{t("Preparing your solar system…")}</output>}
       <footer className="bottom-area">
-        <SimulationControls playbackOnly={Boolean(study)} paused={study ? !studyPlaying : paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={study ? setStudyPaused : setPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={setSimulationDate} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
+        <SimulationControls playbackOnly={Boolean(study)} paused={study ? !studyPlaying : paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={study ? setStudyPaused : setExplorerPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={(date) => { stopVostok(); setSimulationDate(date); }} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
         <div className="footer-meta"><span>{t("Drag to orbit · Scroll to zoom")}</span></div>
       </footer>
     </main>

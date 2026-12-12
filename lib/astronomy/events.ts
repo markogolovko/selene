@@ -4,10 +4,16 @@ import {
 import { APOPHIS_CLOSEST_APPROACH_MS } from './apophis';
 import { DAY_MS } from './time';
 import type { ObserverLocation } from './observer';
+import { VOSTOK_LAUNCH_MS } from './vostok';
 
-export type AstronomyEventKind = 'equinox' | 'solstice' | 'solar-eclipse' | 'lunar-eclipse' | 'asteroid-flyby';
+export type AstronomyEventKind = 'equinox' | 'solstice' | 'solar-eclipse' | 'lunar-eclipse' | 'asteroid-flyby' | 'spaceflight';
 export type SolarEclipseObservation = { date: Date; location: ObserverLocation };
-export type AstronomyEvent = { date: Date; kind: AstronomyEventKind; label: string; approximateStart?: boolean; observation?: SolarEclipseObservation; playbackDate?: Date };
+export type AstronomyEvent = { date: Date; label: string; approximateStart?: boolean; observation?: SolarEclipseObservation; playbackDate?: Date } & (
+  { kind: Exclude<AstronomyEventKind, 'spaceflight'> } | { kind: 'spaceflight'; mission: 'vostok-1' }
+);
+export const spaceflightEvents = [
+  { kind: 'spaceflight', mission: 'vostok-1', label: 'Vostok 1', date: new Date(VOSTOK_LAUNCH_MS) },
+] as const satisfies readonly AstronomyEvent[];
 export type SolarEclipseStart = { date: Date; approximate: boolean };
 const MINUTE_MS = 60_000;
 const SUN_RADIUS_KM = 695_700;
@@ -76,6 +82,7 @@ export function eventsForYear(year: number): AstronomyEvent[] {
   ];
   const apophisFlyby = apophisFlybyEvent();
   if (apophisFlyby.date.getFullYear() === year) events.push(apophisFlyby);
+  events.push(...spaceflightEvents.filter((event) => event.date.getFullYear() === year));
   const searchStart = new Date(Date.UTC(year, 0, 1) - DAY_MS);
   const searchEnd = new Date(Date.UTC(year + 1, 0, 1) + DAY_MS);
   let solar = SearchGlobalSolarEclipse(searchStart);

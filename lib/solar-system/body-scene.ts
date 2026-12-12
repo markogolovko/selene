@@ -28,6 +28,7 @@ export type BodyScene = {
   projected: THREE.Vector3;
   labelLayer: HTMLDivElement;
   labelDepth: LabelDepth[];
+  earthOverlayOpacity: { value: number };
   refreshOrbitLines: () => void;
   rebaseFocusedOrbitLine: (name: BodyName | null) => void;
 };
@@ -74,6 +75,7 @@ export function createBodyScene(options: {
   const geometry = resources.geometry(new THREE.SphereGeometry(1, 64, 40));
   const asteroidGeometry = resources.geometry(createApophisGeometry());
   const asteroidTexture = createApophisTexture(renderer, resources);
+  const earthOverlayOpacity = { value: 1 };
 
   const objects = bodies.map((body, index): SceneBody => {
     const material = new THREE.MeshStandardMaterial({ color: body.color, roughness: 0.95 });
@@ -125,11 +127,12 @@ export function createBodyScene(options: {
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, lunarShadowUniforms);
         shader.uniforms.uEarthOverlay = { value: overlay };
+        shader.uniforms.uEarthOverlayOpacity = earthOverlayOpacity;
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEarthWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;\nuniform sampler2D uEarthOverlay;\nuniform vec3 uEarthPosition;\nuniform vec3 uMoonPosition;\nuniform vec3 uSunPosition;\nuniform float uEarthRadius;\nuniform float uMoonRadius;\nuniform float uSunRadius;')
+          .replace('#include <common>', '#include <common>\nvarying vec3 vEarthWorldPosition;\nuniform sampler2D uEarthOverlay;\nuniform float uEarthOverlayOpacity;\nuniform vec3 uEarthPosition;\nuniform vec3 uMoonPosition;\nuniform vec3 uSunPosition;\nuniform float uEarthRadius;\nuniform float uMoonRadius;\nuniform float uSunRadius;')
           .replace('#include <opaque_fragment>', `
             vec3 sunToMoon = normalize(uMoonPosition - uSunPosition);
             vec3 moonToEarth = uEarthPosition - uMoonPosition;
@@ -147,7 +150,7 @@ export function createBodyScene(options: {
               * step(0.0, shadowAxisDistance) * step(shadowImpactDistance, uEarthRadius);
             outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.12, 0.10, 0.16), shadowCoverage * 0.86);
             vec4 overlay = texture2D(uEarthOverlay, vMapUv);
-            outgoingLight = mix(outgoingLight, overlay.rgb, overlay.a);
+            outgoingLight = mix(outgoingLight, overlay.rgb, overlay.a * uEarthOverlayOpacity);
             #include <opaque_fragment>
           `);
       };
@@ -220,7 +223,7 @@ export function createBodyScene(options: {
   const proximaGlow = new THREE.Mesh(sunGlowGeometry, proximaGlowMaterial);
   scene.add(proximaGlow);
   return {
-    paths, geometry, objects, objectByName, orbitLines, labelLayer, labelDepth,
+    paths, geometry, objects, objectByName, orbitLines, labelLayer, labelDepth, earthOverlayOpacity,
     sunGlow, proximaGlow,
     earth: objectByName.get('Earth')!, moon: objectByName.get('Moon')!, projected: new THREE.Vector3(),
     refreshOrbitLines() {

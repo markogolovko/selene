@@ -21,6 +21,8 @@ import { createApophisSceneMapper, usesFixedApophisFlybyPath } from './solar-sys
 import { createLightPulse } from './solar-system/light-pulse';
 import { createDistanceScale } from './solar-system/distance-scale';
 import { navigationTouchAction, navigationZoomSpeed } from './solar-system/navigation';
+import { createVostokFlight } from './solar-system/vostok-flight';
+import { VOSTOK_DURATION_SECONDS, VOSTOK_END_MS, VOSTOK_LAUNCH_MS } from './astronomy/vostok';
 
 import type { SolarSystem, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
 export type { SolarSystem, Landmark, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
@@ -43,6 +45,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const previousHostTouchAction = host.style.touchAction;
   let observerView: EarthObserverView | null = null;
   let starNavigation = false;
+  let vostokActive = false;
   const updateTouchAction = () => {
     const action = navigationTouchAction(mobileMedia.matches, Boolean(observerView?.active), starNavigation || camera.far > 2500);
     if (renderer.domElement.style.touchAction !== action) renderer.domElement.style.touchAction = action;
@@ -88,6 +91,20 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   };
   const bodyScene = createBodyScene({ scene, host, renderer, resources, realScale: () => realScale, lunarShadowUniforms, focus: (name) => focus(name), onSelect, onLandmarkSelect, onError });
   const { paths, objects, objectByName, orbitLines, earth, moon, refreshOrbitLines } = bodyScene;
+  const vostok = createVostokFlight(resources);
+  earth.mesh.add(vostok.group);
+  const vostokStartDay = dateToSimulationDays(new Date(VOSTOK_LAUNCH_MS));
+  const vostokEndDay = dateToSimulationDays(new Date(VOSTOK_END_MS));
+  const vostokBearing = new THREE.Vector3();
+  const vostokUp = new THREE.Vector3(0, 1, 0);
+  const normalEarthBearing = new THREE.Vector3(0.4, 0.6, 1).normalize();
+  const landingBearing = new THREE.Vector3();
+  const landingTurn = new THREE.Quaternion();
+  const landingRotation = new THREE.Quaternion();
+  let landingElapsed = 0;
+  let landingDistance = 0;
+  let onVostokComplete: (() => void) | undefined;
+  let followingVostok = false;
   function updateLanguage() {
     renderer.domElement.setAttribute('aria-label', t('Three-dimensional solar system. Use the object list to select a world, or drag and scroll on this view.'));
     for (const { body, label } of objects) {
@@ -199,7 +216,30 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   function zoomEarthObserver(delta: number) {
     observerView!.zoom(delta);
   }
-  controls.addEventListener('start', focusCamera.cancel);
+  function cancelCameraFollow() {
+    focusCamera.cancel();
+    followingVostok = false;
+  }
+  function setVostokFlight(active: boolean, onComplete?: () => void) {
+    if (active === vostokActive) return;
+    vostokActive = active;
+    followingVostok = active;
+    landingElapsed = 0;
+    onVostokComplete = active ? onComplete : undefined;
+    vostok.setOpacity(1);
+    bodyScene.earthOverlayOpacity.value = active ? 0 : 1;
+    ambientLight.intensity = active ? 1.65 : 0.32;
+    if (active) {
+      focusCamera.cancel();
+      const radius = bodyRadius(earth.body);
+      controls.minDistance = radius * 1.7;
+      camera.near = radius * 0.05;
+      camera.updateProjectionMatrix();
+    } else if (selected === 'Earth') {
+      focusCamera.focus('Earth', true);
+    }
+  }
+  controls.addEventListener('start', cancelCameraFollow);
   function resize() {
     width = host.clientWidth; height = host.clientHeight;
     renderer.setSize(width, height);
@@ -226,12 +266,33 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   let firstFrame = true;
   renderer.setAnimationLoop((now) => {
     const elapsed = Math.min((now - previous) / 1000, 0.05); previous = now;
-    if (!document.hidden && !options.paused) {
+    if (!document.hidden && !options.paused && landingElapsed === 0) {
       days += elapsed * options.speed;
       if (lunarCycle) days = THREE.MathUtils.clamp(days, cycleStartDay, cycleEndDay);
+      if (vostokActive) days = THREE.MathUtils.clamp(days, vostokStartDay, vostokEndDay);
     }
     const earthObserver = observerView!.current;
     const selectedSystem = updateBodies();
+    vostok.group.visible = !lunarCycle && !earthObserver && days >= vostokStartDay && (days < vostokEndDay || (vostokActive && days === vostokEndDay));
+    if (vostok.group.visible) {
+      const second = THREE.MathUtils.clamp(Math.round((days - vostokStartDay) * 86_400_000) / 1000, 0, VOSTOK_DURATION_SECONDS);
+      const position = vostok.update(second);
+      earth.mesh.localToWorld(vostokBearing.copy(position)).sub(earth.group.position);
+    }
+    if (vostokActive && (landingElapsed > 0 || (days === vostokEndDay && options.speed > 0 && !options.paused))) {
+      if (landingElapsed === 0) {
+        landingBearing.subVectors(camera.position, controls.target);
+        landingDistance = landingBearing.length();
+        landingTurn.setFromUnitVectors(landingBearing.normalize(), normalEarthBearing);
+      }
+      if (!document.hidden) landingElapsed += elapsed;
+    }
+    const landingBlend = THREE.MathUtils.smoothstep(landingElapsed, 0, 1.8);
+    if (landingElapsed > 0) {
+      vostok.setOpacity(1 - landingBlend);
+      bodyScene.earthOverlayOpacity.value = landingBlend;
+      ambientLight.intensity = THREE.MathUtils.lerp(1.65, 0.32, landingBlend);
+    }
     if (lunarCycle) {
       studyOffset.copy(earth.group.position).multiplyScalar(studyOrbitScale - 1);
       earth.group.position.add(studyOffset);
@@ -288,6 +349,19 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     const target = selected ? objectByName.get(selected)?.group.position ?? null : null;
     if (earthObserver) {
       observerView!.update(simulationDaysToDate(days));
+    } else if (vostokActive) {
+      if (followingVostok && landingElapsed > 0) {
+        // Rotate around Earth at the current distance so the camera never
+        // takes a straight-line shortcut through the globe.
+        landingRotation.identity().slerp(landingTurn, landingBlend);
+        camera.position.copy(landingBearing).applyQuaternion(landingRotation).multiplyScalar(landingDistance).add(earth.group.position);
+      } else if (followingVostok) {
+        const distance = earth.mesh.scale.x * (width <= 700 ? 5 : 3.9) / Math.min(camera.aspect, 1);
+        camera.position.copy(vostokBearing).applyAxisAngle(vostokUp, -0.46).setLength(distance).add(earth.group.position);
+      } else {
+        camera.position.add(earth.group.position).sub(controls.target);
+      }
+      controls.target.copy(earth.group.position);
     } else focusCamera.update(lunarCycle ? origin : target, elapsed, now);
     paths.visible = !lunarCycle && options.orbits && !earthObserver;
     orbitLines.forEach(({ body, line }) => {
@@ -305,9 +379,15 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     observerView!.updateCompass();
     updateBodyLabels(bodyScene, { camera, observerMarkers: observerView!.markers, earthObserver, selectedSystem, labels: options.labels, realScale, width, height });
     distanceScale.update(camera.getEffectiveFOV(), width, height, camera.position.distanceTo(controls.target), realScale, observerView!.active);
+    if (landingBlend === 1) {
+      const onComplete = onVostokComplete;
+      setVostokFlight(false);
+      onComplete?.();
+    }
   });
   return {
     focus,
+    setVostokFlight,
     setLunarCycle(kind, end) {
       lunarCycle = kind;
       lunarGuide.group.visible = Boolean(kind);
@@ -393,7 +473,9 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     clearLight() { lightPulseFrom = null; lightPulseTo = null; lightPulse.group.visible = false; },
     reset() { days = dateToSimulationDays(new Date()); lightPulseFrom = null; lightPulseTo = null; lightPulse.group.visible = false; setEarthObserver(null); focus(null); },
     dispose() {
-      renderer.setAnimationLoop(null); unsubscribeLanguage(); observer.disconnect(); controls.dispose();
+      renderer.setAnimationLoop(null); unsubscribeLanguage(); observer.disconnect();
+      controls.removeEventListener('start', cancelCameraFollow);
+      controls.dispose();
       mobileMedia.removeEventListener('change', updateTouchAction);
       sceneInput.dispose();
       observerView!.dispose();
