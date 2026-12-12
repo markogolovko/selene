@@ -64,7 +64,8 @@ describe('astronomy events and lunar state', () => {
     const sceneNorth = new THREE.Vector3(0, Math.cos(23.44 * Math.PI / 180), -Math.sin(23.44 * Math.PI / 180));
     const origin = new THREE.Vector3();
     const mapper = createCelestialMapper({ earthPosition, sceneNorth, origin, sceneAU: 14 });
-    const surfaceNormal = mapper.observerPosition(date, location.latitude, location.longitude, new THREE.Vector3());
+    const surfaceNormal = new THREE.Vector3();
+    mapper.observerFrame(date, new Observer(location.latitude, location.longitude, 0), new THREE.Vector3(), new THREE.Vector3(), surfaceNormal);
     const cameraPosition = earthPosition.clone().addScaledVector(surfaceNormal, bodyRadius(earth, true) * 1.002);
     const moonPosition = mapper.moonPosition(date, new THREE.Vector3());
     const sunDirection = origin.clone().sub(cameraPosition).normalize();

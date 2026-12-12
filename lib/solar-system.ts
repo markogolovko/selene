@@ -159,7 +159,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const apophisPosition = (target: THREE.Vector3) => apophisMapper.positionAt(simulationDaysToDate(days), earth.group.position, target);
   const exactBodyPosition = (body: AstronomyBody, target: THREE.Vector3) => celestialMapper.bodyPosition(body, simulationDaysToDate(days), target);
   const astronomyBodyForObserverTarget = (name: string) => SKY_TARGETS.includes(name as SkyTarget) ? astronomyBodyForTarget(name as SkyTarget) : undefined;
-  observerView = createEarthObserverView({ scene, host, resources, realScale: () => realScale, camera, controls, bodyScene, mapper: celestialMapper, sceneNorth, origin, width: () => width, height: () => height, onFreeLook: onObserverFreeLook, lunarEclipseStrength: () => lunarShadowUniforms.uEclipseStrength.value });
+  observerView = createEarthObserverView({ scene, host, resources, realScale: () => realScale, camera, controls, bodyScene, mapper: celestialMapper, origin, width: () => width, height: () => height, onFreeLook: onObserverFreeLook, lunarEclipseStrength: () => lunarShadowUniforms.uEclipseStrength.value });
   function updateBodies() {
     const earthObserver = observerView!.current;
     sun.group.position.set(0, 0, 0);

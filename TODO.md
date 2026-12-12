@@ -2,9 +2,10 @@
 - [x] Check planes of orbit for all planets and moons
 - [ ] Add place to add comments with new features requests and bugs
 - [ ] Refactor css
-- [ ] Add info about number coincidences with planets and moons. Who built the moon appendix, 936-939
+- [x] Add info about number coincidences with planets and moons.
 - [ ] Add routes of historical main space missions like Apollo, Voyager, Artémis, cassini, parker solar probe
 - [x] add proxima centauri
 - [ ] other nearby stars with their planets
 - [x] Add English and Ukrainian language options
 - [x] clean ui, move ray casting to a separate component
+- [ ] fix unnatural movement of sun during view from Earth

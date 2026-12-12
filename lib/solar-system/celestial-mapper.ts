@@ -1,13 +1,12 @@
 import * as THREE from 'three';
-import { Body, GeoMoon, GeoVector, Observer, ObserverVector, type Vector } from 'astronomy-engine';
+import { Body, GeoMoon, GeoVector, Observer, Rotation_HOR_EQJ, type Vector } from 'astronomy-engine';
 
 export type CelestialMapper = {
   updateBasis(date: Date): void;
-  sceneEastDirection(): THREE.Vector3;
   mapDirection(source: THREE.Vector3, target: THREE.Vector3): THREE.Vector3;
   moonPosition(date: Date, target: THREE.Vector3): THREE.Vector3;
   bodyPosition(body: Body, date: Date, target: THREE.Vector3): THREE.Vector3;
-  observerPosition(date: Date, latitude: number, longitude: number, target: THREE.Vector3): THREE.Vector3;
+  observerFrame(date: Date, observer: Observer, north: THREE.Vector3, east: THREE.Vector3, up: THREE.Vector3): void;
 };
 
 export function createCelestialMapper(options: { earthPosition: THREE.Vector3; sceneNorth: THREE.Vector3; origin: THREE.Vector3; sceneAU: number }): CelestialMapper {
@@ -41,16 +40,16 @@ export function createCelestialMapper(options: { earthPosition: THREE.Vector3; s
   };
   return {
     updateBasis,
-    sceneEastDirection: () => sceneEast,
     mapDirection,
     moonPosition(date, target) { return mapVector(GeoMoon(date), date, target); },
     bodyPosition(body, date, target) { return mapVector(GeoVector(body, date, true), date, target); },
-    observerPosition(date, latitude, longitude, target) {
-      const vector = ObserverVector(date, new Observer(latitude, longitude, 0), false);
-      sourceVector.set(vector.x, vector.y, vector.z);
+    observerFrame(date, observer, north, east, up) {
+      // Astronomy Engine's horizontal axes are north, west, and zenith.
+      const [northAxis, westAxis, zenithAxis] = Rotation_HOR_EQJ(date, observer).rot;
       updateBasis(date);
-      mapDirection(sourceVector, mappedDirection).normalize();
-      return target.copy(mappedDirection);
+      mapDirection(sourceVector.fromArray(northAxis), north);
+      mapDirection(sourceVector.fromArray(westAxis).negate(), east);
+      mapDirection(sourceVector.fromArray(zenithAxis), up);
     },
   };
 }

@@ -1,5 +1,6 @@
 import { t } from '../language';
 import * as THREE from 'three';
+import { Observer } from 'astronomy-engine';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { BodyName } from '../solar-data';
 import { SKY_TARGETS } from '../astronomy/observer';
@@ -52,14 +53,13 @@ export function createEarthObserverView(options: {
   controls: OrbitControls;
   bodyScene: BodyScene;
   mapper: CelestialMapper;
-  sceneNorth: THREE.Vector3;
   origin: THREE.Vector3;
   width: () => number;
   height: () => number;
   onFreeLook: () => void;
   lunarEclipseStrength: () => number;
 }): EarthObserverView {
-  const { scene, host, resources, realScale, camera, controls, bodyScene, mapper, sceneNorth, origin, width, height, onFreeLook, lunarEclipseStrength } = options;
+  const { scene, host, resources, realScale, camera, controls, bodyScene, mapper, origin, width, height, onFreeLook, lunarEclipseStrength } = options;
   const skyGeometry = resources.geometry(new THREE.SphereGeometry(1, 64, 32));
   const skyMaterial = resources.material(new THREE.ShaderMaterial({
     uniforms: {
@@ -193,6 +193,7 @@ export function createEarthObserverView(options: {
   const markerDirection = new THREE.Vector3(), sunDirection = new THREE.Vector3(), moonDirection = new THREE.Vector3();
   const compassDirection = new THREE.Vector3(), compassPoint = new THREE.Vector3(), compassProjected = new THREE.Vector3();
   let observer: EarthObserver | null = null;
+  let site: Observer | null = null;
   let tracking = true, dragging = false, azimuth = 0, altitude = 0, fov = observerFov;
   let pointerX = 0, pointerY = 0;
 
@@ -200,6 +201,7 @@ export function createEarthObserverView(options: {
     const wasActive = observer !== null;
     if (next && !wasActive) fov = observerFov;
     observer = next; tracking = Boolean(next); dragging = false;
+    site = next ? new Observer(next.latitude, next.longitude, 0) : null;
     sky.visible = Boolean(next); horizon.visible = Boolean(next);
     if (!next) { markers.forEach((marker) => { marker.visible = false; }); corona.visible = false; sunDisc.visible = false; moonDisc.visible = false; }
     controls.enabled = !next;
@@ -209,13 +211,8 @@ export function createEarthObserverView(options: {
     return wasActive;
   };
   const update = (date: Date) => {
-    if (!observer) return;
-    mapper.observerPosition(date, observer.latitude, observer.longitude, observerNormal);
-    observerNorth.copy(sceneNorth).addScaledVector(observerNormal, -sceneNorth.dot(observerNormal));
-    if (observerNorth.lengthSq() < 0.000001) {
-      const eastDirection = mapper.sceneEastDirection(); observerNorth.copy(eastDirection).addScaledVector(observerNormal, -eastDirection.dot(observerNormal));
-    }
-    observerNorth.normalize(); observerEast.crossVectors(observerNorth, observerNormal).normalize();
+    if (!observer || !site) return;
+    mapper.observerFrame(date, site, observerNorth, observerEast, observerNormal);
     const cameraRadius = bodyScene.earth.mesh.scale.x * 1.002;
     camera.position.copy(bodyScene.earth.group.position).addScaledVector(observerNormal, cameraRadius);
     if (tracking) {
@@ -225,13 +222,14 @@ export function createEarthObserverView(options: {
       azimuth = Math.atan2(viewDirection.dot(observerEast), viewDirection.dot(observerNorth));
     }
     const altitudeCosine = Math.cos(altitude);
-    lookDirection.copy(observerNorth).multiplyScalar(altitudeCosine * Math.cos(azimuth));
-    lookDirection.addScaledVector(observerEast, altitudeCosine * Math.sin(azimuth));
-    lookDirection.addScaledVector(observerNormal, Math.sin(altitude)).normalize();
+    const altitudeSine = Math.sin(altitude);
+    lookDirection.copy(observerNorth).multiplyScalar(Math.cos(azimuth));
+    lookDirection.addScaledVector(observerEast, Math.sin(azimuth));
+    // Tilt both axes together to keep camera roll continuous at steep viewing angles.
+    observerUp.copy(observerNormal).multiplyScalar(altitudeCosine).addScaledVector(lookDirection, -altitudeSine);
+    lookDirection.multiplyScalar(altitudeCosine).addScaledVector(observerNormal, altitudeSine);
     controls.target.copy(camera.position).add(lookDirection);
-    observerUp.copy(observerNormal);
-    if (Math.abs(observerUp.dot(lookDirection)) > 0.98) observerUp.copy(observerNorth).addScaledVector(lookDirection, -observerNorth.dot(lookDirection));
-    camera.up.copy(observerUp.normalize()); camera.lookAt(controls.target);
+    camera.up.copy(observerUp); camera.lookAt(controls.target);
     sky.position.copy(camera.position); sky.scale.setScalar(40);
     horizon.position.copy(camera.position); horizon.scale.setScalar(40);
     (skyMaterial.uniforms.horizonUp.value as THREE.Vector3).copy(observerNormal);
