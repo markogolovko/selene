@@ -25,7 +25,7 @@ export function calculateDistanceScale(fovDegrees: number, viewportHeight: numbe
   result.pixels = value * unitKilometers / kilometersPerPixel;
   const abbreviated = !lightYears && value >= 1_000_000;
   const formatter = locale() === 'uk' ? (abbreviated ? ukCompact : ukPrecise) : (abbreviated ? compact : precise);
-  result.label = `${formatter.format(value)} ${t(lightYears ? 'ly' : 'km')}`;
+  result.label = `${formatter.format(value)} ${t(lightYears ? 'unit.ly' : 'unit.km')}`;
 }
 
 export function createDistanceScale(host: HTMLDivElement) {
@@ -43,11 +43,11 @@ export function createDistanceScale(host: HTMLDivElement) {
     update(fov: number, width: number, height: number, distance: number, realScale: boolean, observing: boolean) {
       element.hidden = observing || !realScale;
       if (element.hidden) return;
-      const heading = t('PROJECTED SCALE AT VIEW CENTER');
+      const heading = t('scene.distanceScaleHeading');
       if (caption.textContent !== heading) caption.textContent = heading;
       calculateDistanceScale(fov, height, distance, Math.min(160, width * 0.32), result);
       if (value.textContent !== result.label) value.textContent = result.label;
-      const description = locale() === 'uk' ? `Масштаб у центрі кадру: ${result.label}` : `Distance scale: ${result.label} at view center`;
+      const description = t('scene.distanceScaleLabel', { scale: result.label });
       if (element.getAttribute('aria-label') !== description) element.setAttribute('aria-label', description);
       bar.style.width = `${result.pixels.toFixed(2)}px`;
     },

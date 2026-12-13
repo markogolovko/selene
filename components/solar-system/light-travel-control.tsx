@@ -4,7 +4,7 @@ import { locale, t } from '@/lib/language';
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, Radio, Search, X } from 'lucide-react';
-import { bodies, isDistantStar, isExoplanet, type BodyName } from '@/lib/solar-data';
+import { bodies, isDistantStar, isSatellite, type BodyName } from '@/lib/solar-data';
 import { formatKilometers } from '@/lib/formatters';
 import type { LightTravel } from '@/lib/solar-system';
 
@@ -27,15 +27,15 @@ function formatTravelTime(seconds: number): string {
 }
 
 const pickerGroups = [
-  { label: 'Sun & planets', items: bodies.filter((body) => !('parent' in body) && !isDistantStar(body) && body.kind !== 'DWARF PLANET' && body.kind !== 'NEAR-EARTH ASTEROID') },
-  { label: 'Nearby stars', items: bodies.filter(isDistantStar) },
-  { label: 'Dwarf planets', items: bodies.filter((body) => body.kind === 'DWARF PLANET') },
-  { label: 'Asteroids', items: bodies.filter((body) => body.kind === 'NEAR-EARTH ASTEROID') },
-  ...[...new Set(bodies.filter((body) => 'parent' in body).map((body) => 'parent' in body ? body.parent : ''))].map((parent) => ({
-    label: `${bodies.some((body) => 'parent' in body && body.parent === parent && isExoplanet(body)) ? 'Planets' : 'Moons'} of ${parent}`,
+  { label: 'lightTravel.planetsGroup', items: bodies.filter((body) => !('parent' in body) && !isDistantStar(body) && body.kind !== 'DWARF PLANET' && body.kind !== 'NEAR-EARTH ASTEROID') },
+  { label: 'lightTravel.starsGroup', items: bodies.filter(isDistantStar) },
+  { label: 'lightTravel.dwarfPlanetsGroup', items: bodies.filter((body) => body.kind === 'DWARF PLANET') },
+  { label: 'lightTravel.asteroidsGroup', items: bodies.filter((body) => body.kind === 'NEAR-EARTH ASTEROID') },
+  ...[...new Set(bodies.filter(isSatellite).map((body) => body.parent))].map((parent) => ({
+    label: `satelliteGroup.${parent}` as const,
     items: bodies.filter((body) => 'parent' in body && body.parent === parent),
   })),
-];
+] as const;
 
 function BodyPicker({ label, value, active, onToggle }: {
   label: 'From' | 'To';
@@ -44,10 +44,10 @@ function BodyPicker({ label, value, active, onToggle }: {
   onToggle: () => void;
 }) {
   return <div className="light-object-picker">
-    <span>{t(label.toUpperCase())}</span>
-    <button type="button" className="light-object-picker-trigger" aria-label={`${t(label)}: ${t(value)}`} aria-haspopup="true" aria-expanded={active} onClick={onToggle}>
+    <span>{t(label === 'From' ? 'lightTravel.fromHeading' : 'lightTravel.toHeading')}</span>
+    <button type="button" className="light-object-picker-trigger" aria-label={`${t(label === 'From' ? 'lightTravel.from' : 'lightTravel.to')}: ${t(`body.${value}.name`)}`} aria-haspopup="true" aria-expanded={active} onClick={onToggle}>
       <i style={{ background: bodies.find((body) => body.name === value)?.color }} />
-      <span>{t(value)}</span><ChevronDown size={13} />
+      <span>{t(`body.${value}.name`)}</span><ChevronDown size={13} />
     </button>
   </div>;
 }
@@ -66,23 +66,23 @@ function BodyPickerMenu({ label, value, query, realScale, onSearch, onChoose, on
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matchingGroups = pickerGroups.map((group) => ({
     ...group,
-    matches: group.items.filter((body) => !normalizedQuery || t(body.name).toLocaleLowerCase().includes(normalizedQuery) || t(group.label).toLocaleLowerCase().includes(normalizedQuery)),
+    matches: group.items.filter((body) => !normalizedQuery || t(`body.${body.name}.name`).toLocaleLowerCase().includes(normalizedQuery) || t(group.label).toLocaleLowerCase().includes(normalizedQuery)),
   })).filter((group) => group.matches.length > 0);
 
   return <div className="light-picker-menu">
     <div className="light-picker-search">
       <Search size={14} aria-hidden="true" />
-      <input ref={searchRef} type="search" value={query} onChange={(event) => onSearch(event.target.value)} placeholder={locale() === 'uk' ? `Пошук серед ${bodies.length} об’єктів` : `Search all ${bodies.length} objects`} aria-label={locale() === 'uk' ? `Пошук: ${t(label)}` : `Search ${label.toLowerCase()} objects`} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }} />
-      <button type="button" aria-label={t("Close object search")} onClick={onClose}><X size={14} /></button>
+      <input ref={searchRef} type="search" value={query} onChange={(event) => onSearch(event.target.value)} placeholder={t('lightTravel.searchAllObjects', { count: bodies.length })} aria-label={t(label === 'From' ? 'lightTravel.searchFromObjects' : 'lightTravel.searchToObjects')} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }} />
+      <button type="button" aria-label={t("lightTravel.closeObjectSearch")} onClick={onClose}><X size={14} /></button>
     </div>
-    <div className="light-picker-options" aria-label={locale() === 'uk' ? `Вибір об’єкта: ${t(label)}` : `Choose ${label.toLowerCase()} object`}>
+    <div className="light-picker-options" aria-label={t(label === 'From' ? 'lightTravel.chooseFromObject' : 'lightTravel.chooseToObject')}>
       {matchingGroups.map((group) => <section key={group.label}>
         <h4>{t(group.label)}</h4>
         {group.matches.map((body) => <button key={body.name} type="button" aria-pressed={body.name === value} disabled={body.name === 'Apophis' && !realScale} onClick={() => onChoose(body.name)}>
-          <i style={{ background: body.color }} /><span>{t(body.name)}</span>{body.name === 'Apophis' && !realScale && <small>{t("True scale")}</small>}
+          <i style={{ background: body.color }} /><span>{t(`body.${body.name}.name`)}</span>{body.name === 'Apophis' && !realScale && <small>{t("simulation.trueScale")}</small>}
         </button>)}
       </section>)}
-      {matchingGroups.length === 0 && <p className="light-picker-empty">{t("No objects found.")}</p>}
+      {matchingGroups.length === 0 && <p className="light-picker-empty">{t("lightTravel.noObjectsFound")}</p>}
     </div>
   </div>;
 }
@@ -110,8 +110,8 @@ export function LightTravelControl({ selected, realScale, observerActive, ready,
 
   const apophisUnavailable = !realScale && (from === 'Apophis' || to === 'Apophis');
 
-  return <section className="light-travel" aria-label={t("Light travel demonstration")}>
-    <div className="light-travel-heading"><span><Radio size={13} /> {t("LIGHT TRAVEL")}</span><small>{t("AT 299,792 KM/S")}</small></div>
+  return <section className="light-travel" aria-label={t("lightTravel.label")}>
+    <div className="light-travel-heading"><span><Radio size={13} /> {t("lightTravel.heading")}</span><small>{t("lightTravel.speedOfLight")}</small></div>
     <div className="light-travel-route">
       <BodyPicker label="From" value={from} active={openPicker === 'from'}
         onToggle={() => { setOpenPicker(openPicker === 'from' ? null : 'from'); setQuery(''); }} />
@@ -121,16 +121,16 @@ export function LightTravelControl({ selected, realScale, observerActive, ready,
     </div>
     {openPicker && <BodyPickerMenu key={openPicker} label={openPicker === 'from' ? 'From' : 'To'} value={openPicker === 'from' ? from : to} query={query} realScale={realScale} onSearch={setQuery}
       onChoose={(name) => { if (openPicker === 'from') setSource({ selection: selected, from: name }); else setTo(name); setOpenPicker(null); setQuery(''); }} onClose={() => setOpenPicker(null)} />}
-    {apophisUnavailable && <small className="light-travel-hint">{t("Select Apophis in the explorer to enable its true-scale view.")}</small>}
+    {apophisUnavailable && <small className="light-travel-hint">{t("lightTravel.enableApophis")}</small>}
     <div className="light-travel-actions">
-      <button className="send-light-button" type="button" disabled={!ready || observerActive || from === to} onClick={send}>{t("Send light pulse")}</button>
-      {route && <button type="button" className="clear-light-button" onClick={() => { onClear(); setRoute(null); }}>{t("Clear pulse")}</button>}
+      <button className="send-light-button" type="button" disabled={!ready || observerActive || from === to} onClick={send}>{t("lightTravel.sendLightPulse")}</button>
+      {route && <button type="button" className="clear-light-button" onClick={() => { onClear(); setRoute(null); }}>{t("lightTravel.clearPulse")}</button>}
     </div>
-    {observerActive && <small className="light-travel-hint">{t("Close sky view to use the 3D route.")}</small>}
+    {observerActive && <small className="light-travel-hint">{t("lightTravel.exitObserverHint")}</small>}
     {route && <div className="light-travel-result" aria-live="polite">
       <strong>{formatTravelTime(route.result.travelSeconds)}</strong>
-      <span>{formatKilometers(route.result.distanceKm)} · {t(route.from)} → {t(route.to)}</span>
-      <small>{t("The cyan shell marks the wavefront. The gold pulse fades on arrival. Increase Time Speed to see it arrive sooner.")}</small>
+      <span>{formatKilometers(route.result.distanceKm)} · {t(`body.${route.from}.name`)} → {t(`body.${route.to}.name`)}</span>
+      <small>{t("lightTravel.wavefrontExplanation")}</small>
 
     </div>}
   </section>;

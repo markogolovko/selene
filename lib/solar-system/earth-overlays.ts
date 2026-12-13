@@ -1,4 +1,4 @@
-import { t, locale } from '../language';
+import { englishMessage, t, locale } from '../language';
 import * as THREE from 'three';
 import meridianData from '../earth-meridian-lengths.json';
 import type { Landmark } from './types';
@@ -9,12 +9,17 @@ const WGS84_INVERSE_FLATTENING = 298.257223563;
 const WGS84_MERIDIONAL_CIRCUMFERENCE_KM = 40_007.863;
 const terrainMeridianLengthKm = new Map(meridianData.loops.map((loop) => [loop.orientationDegrees, loop.lengthKm]));
 
-export const EARTH_LANDMARKS: Landmark[] = [
-  { name: 'Stonehenge', location: 'Wiltshire, England', latitude: 51.1789, longitude: -1.8262, description: 'A prehistoric stone circle built in stages between roughly 3000 and 1600 BCE.' },
-  { name: 'Great Pyramid of Giza', location: 'Giza, Egypt', latitude: 29.9792, longitude: 31.1342, description: 'The largest pyramid at Giza, built as the tomb of Pharaoh Khufu around 2600 BCE.' },
-  { name: 'Machu Picchu', location: 'Cusco Region, Peru', latitude: -13.1631, longitude: -72.5459, description: 'A 15th-century Inca citadel set high in the eastern Andes.' },
-];
+export const EARTH_LANDMARKS = [
+  { name: 'Stonehenge', location: englishMessage('landmark.Stonehenge.location'), latitude: 51.1789, longitude: -1.8262, description: englishMessage('landmark.Stonehenge.description') },
+  { name: 'Great Pyramid of Giza', location: englishMessage('landmark.Great Pyramid of Giza.location'), latitude: 29.9792, longitude: 31.1342, description: englishMessage('landmark.Great Pyramid of Giza.description') },
+  { name: 'Machu Picchu', location: englishMessage('landmark.Machu Picchu.location'), latitude: -13.1631, longitude: -72.5459, description: englishMessage('landmark.Machu Picchu.description') },
+] as const satisfies readonly Landmark[];
 export type EarthGridReading = { label: string; className: string; measurement: string };
+
+export function landmarkText(landmark: Landmark, field: 'name' | 'location' | 'description'): string {
+  const known = EARTH_LANDMARKS.find(({ name }) => name === landmark.name);
+  return known ? t(`landmark.${known.name}.${field}`) : landmark[field];
+}
 
 export function parallelCircumferenceKm(latitudeDegrees: number): number {
   const flattening = 1 / WGS84_INVERSE_FLATTENING;
@@ -79,11 +84,11 @@ export function readEarthGridAt(local: THREE.Vector3): EarthGridReading | null {
   if (Math.min(latitudeDelta, longitudeDelta) > 1.5) return null;
   const showLatitude = latitudeDelta <= longitudeDelta;
   const value = showLatitude ? nearestLatitude : nearestLongitude;
-  const suffix = value === 0 || (!showLatitude && Math.abs(value) === 180) ? '' : showLatitude ? value > 0 ? ' N' : ' S' : value > 0 ? ' E' : ' W';
+  const suffix = value === 0 || (!showLatitude && Math.abs(value) === 180) ? '' : showLatitude ? value > 0 ? 'compass.N' : 'compass.S' : value > 0 ? 'compass.E' : 'compass.W';
   const isLargest = showLatitude && value === 0;
   const isSmallest = !showLatitude && THREE.MathUtils.euclideanModulo(value, 180) === 0;
   const measurement = showLatitude
-    ? `${t(isLargest ? 'Largest circumference (equator)' : 'Parallel circumference')} · ${parallelCircumferenceKm(value).toLocaleString(locale(), { maximumFractionDigits: 3 })} ${t('km')}`
-    : `${t(isSmallest ? 'Smallest measured meridian loop' : 'Approx. terrain surface loop')} · ${physicalMeridianLengthKm(value).toLocaleString(locale(), { maximumFractionDigits: 0 })} ${t('km')}`;
-  return { label: `${Math.abs(value)}°${suffix && ' ' + t(suffix.trim())} ${t(showLatitude ? 'latitude' : 'longitude')}`, className: isLargest ? 'largest' : isSmallest ? 'smallest' : '', measurement };
+    ? `${t(isLargest ? 'earthGrid.equatorCircumference' : 'earthGrid.parallelCircumference')} · ${parallelCircumferenceKm(value).toLocaleString(locale(), { maximumFractionDigits: 3 })} ${t('unit.km')}`
+    : `${t(isSmallest ? 'earthGrid.smallestMeridian' : 'earthGrid.approximateMeridian')} · ${physicalMeridianLengthKm(value).toLocaleString(locale(), { maximumFractionDigits: 0 })} ${t('unit.km')}`;
+  return { label: `${Math.abs(value)}°${suffix && ' ' + t(suffix)} ${t(showLatitude ? 'earthGrid.latitude' : 'earthGrid.longitude')}`, className: isLargest ? 'largest' : isSmallest ? 'smallest' : '', measurement };
 }

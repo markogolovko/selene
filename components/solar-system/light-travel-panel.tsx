@@ -18,11 +18,11 @@ type Props = {
 
 export function LightTravelPanel({ selected, realScale, observerActive, ready, onSendLight, onClearLight }: Props) {
   return <>
-    <button type="button" className="tools-trigger" popoverTarget="light-travel-panel"><Waves size={16} />{t("Light travel")}</button>
+    <button type="button" className="tools-trigger" popoverTarget="light-travel-panel"><Waves size={16} />{t("lightTravel.title")}</button>
     <section id="light-travel-panel" className="tools-panel" popover="auto" aria-labelledby="tools-title">
       <div className="tools-heading">
-        <h2 id="tools-title">{t("Light travel")}</h2>
-        <button type="button" popoverTarget="light-travel-panel" popoverTargetAction="hide" aria-label={t("Close light travel")}><X size={16} /></button>
+        <h2 id="tools-title">{t("lightTravel.title")}</h2>
+        <button type="button" popoverTarget="light-travel-panel" popoverTargetAction="hide" aria-label={t("lightTravel.close")}><X size={16} /></button>
       </div>
       <LightTravelControl selected={selected} realScale={realScale} observerActive={observerActive} ready={ready} onSend={onSendLight} onClear={onClearLight} />
     </section>

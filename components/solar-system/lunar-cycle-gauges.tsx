@@ -33,7 +33,7 @@ export function LunarCycleGauge({ kind, fraction, waxing, latitude, date }: {
 }
 
 export const gaugeCaptions = () => ({
-  phase: t('Moon seen from Earth'),
-  node: t('Above / below the orbital plane'),
-  distance: t('Near → far'),
+  phase: t('lunarCycle.phaseGauge'),
+  node: t('lunarCycle.nodeGauge'),
+  distance: t('lunarCycle.distanceGauge'),
 });

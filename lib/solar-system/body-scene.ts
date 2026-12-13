@@ -1,3 +1,4 @@
+import { englishMessage } from '../language';
 import * as THREE from 'three';
 import type { Body as AstronomyBody } from 'astronomy-engine';
 import { bodies, type BodyName, type SolarBody, isDistantStar, isExoplanet, isSatellite } from '../solar-data';
@@ -69,7 +70,7 @@ export function createBodyScene(options: {
   const { scene, host, renderer, resources, realScale, lunarShadowUniforms, focus, onSelect, onLandmarkSelect, onError } = options;
   const labelLayer = document.createElement('div'); labelLayer.className = 'scene-labels'; host.appendChild(labelLayer);
   const loader = new THREE.TextureLoader();
-  const texture = (url: string) => loadSrgbTexture(loader, renderer, resources, url, () => onError('A surface texture could not load. Reload the page to try again.'));
+  const texture = (url: string) => loadSrgbTexture(loader, renderer, resources, url, () => onError(englishMessage('sceneError.textureLoadFailed')));
   const paths = new THREE.Group();
   scene.add(paths);
   const geometry = resources.geometry(new THREE.SphereGeometry(1, 64, 40));

@@ -106,10 +106,10 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   let onVostokComplete: (() => void) | undefined;
   let followingVostok = false;
   function updateLanguage() {
-    renderer.domElement.setAttribute('aria-label', t('Three-dimensional solar system. Use the object list to select a world, or drag and scroll on this view.'));
+    renderer.domElement.setAttribute('aria-label', t('scene.canvasLabel'));
     for (const { body, label } of objects) {
-      label.textContent = t(body.name);
-      label.setAttribute('aria-label', `${t('Focus')} ${t(body.name)}`);
+      label.textContent = t(`body.${body.name}.name`);
+      label.setAttribute('aria-label', `${t('scene.focus')} ${t(`body.${body.name}.name`)}`);
     }
   }
   updateLanguage();
@@ -220,6 +220,11 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     focusCamera.cancel();
     followingVostok = false;
   }
+  function setVostokCameraLimits(radius: number) {
+    controls.minDistance = radius * 1.7;
+    camera.near = radius * 0.05;
+    camera.updateProjectionMatrix();
+  }
   function setVostokFlight(active: boolean, onComplete?: () => void) {
     if (active === vostokActive) return;
     vostokActive = active;
@@ -231,10 +236,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     ambientLight.intensity = active ? 1.65 : 0.32;
     if (active) {
       focusCamera.cancel();
-      const radius = bodyRadius(earth.body);
-      controls.minDistance = radius * 1.7;
-      camera.near = radius * 0.05;
-      camera.updateProjectionMatrix();
+      setVostokCameraLimits(bodyRadius(earth.body));
     } else if (selected === 'Earth') {
       focusCamera.focus('Earth', true);
     }
@@ -421,7 +423,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     setOptions(next: Options) {
       controls.maxDistance = next.realScale ? interstellarMaximumDistance : 260;
       if (next.realScale !== options.realScale) {
-        const focusedItem = selected ? objectByName.get(selected) : undefined;
+        const focusedItem = vostokActive ? earth : selected ? objectByName.get(selected) : undefined;
         const previousRadius = focusedItem ? calculateBodyRadius(focusedItem.body, realScale) : 0;
         realScale = next.realScale;
         moonOrbitDay = Number.NaN;
@@ -430,6 +432,17 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
         if (observerView!.active) {
           camera.near = Math.max(bodyRadius(earth.body) * 0.0005, 0.000000001);
           camera.updateProjectionMatrix();
+        } else if (vostokActive) {
+          // Keep the camera the same distance from Earth in Earth radii,
+          // including after manual input or during the landing transition.
+          const radius = bodyRadius(earth.body);
+          const scaleRatio = radius / previousRadius;
+          scaleCameraOffset.subVectors(camera.position, controls.target).multiplyScalar(scaleRatio);
+          landingDistance *= scaleRatio;
+          updateBodies();
+          controls.target.copy(earth.group.position);
+          camera.position.copy(controls.target).add(scaleCameraOffset);
+          setVostokCameraLimits(radius);
         } else if (selected === 'Apophis') {
           updateBodies();
           focusCamera.focus(selected, true);

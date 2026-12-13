@@ -9,9 +9,9 @@ import { KILOMETERS_PER_AU } from '@/lib/solar-system/orbit-math';
 import { LunarCycleGauge, gaugeCaptions } from './lunar-cycle-gauges';
 
 const cycles = [
-  { kind: 'phase', label: 'Direction to the Sun', events: ['New Moon', 'Full Moon', 'Next new moon'] },
-  { kind: 'node', label: 'Earth’s orbital plane', events: ['Northward crossing', 'Southward crossing', 'Next northward crossing'] },
-  { kind: 'distance', label: 'Earth–Moon distance', events: ['Closest approach', 'Farthest point', 'Next closest approach'] },
+  { kind: 'phase', label: 'lunarCycle.sunDirection', events: ['moonPhase.New Moon', 'moonPhase.Full Moon', 'lunarCycle.nextNewMoon'] },
+  { kind: 'node', label: 'lunarCycle.orbitPlane', events: ['lunarCycle.northwardCrossing', 'lunarCycle.southwardCrossing', 'lunarCycle.nextNorthwardCrossing'] },
+  { kind: 'distance', label: 'relationships.earthMoonDistance', events: ['lunarCycle.closestApproach', 'lunarCycle.farthestPoint', 'lunarCycle.nextClosestApproach'] },
 ] as const;
 
 export type CycleStudy = { kind: 'saros'; end: Date; stops: Record<LunarCycle, [Date, Date, Date]>; originalDate: Date; epoch: Date };
@@ -30,20 +30,20 @@ export function LunarCycleControls({ study, date, onDate }: {
   const distanceKm = coords.dist * KILOMETERS_PER_AU;
   const captions = gaugeCaptions();
   const readings = {
-    phase: number(fraction * 100, 1) + '% ' + t('illuminated'),
-    node: number(coords.lat, 2) + '° · ' + t('Ecliptic latitude'),
-    distance: number(distanceKm, 0) + ' ' + t('km'),
+    phase: number(fraction * 100, 1) + '% ' + t('lunarCycle.illuminated'),
+    node: number(coords.lat, 2) + '° · ' + t('lunarCycle.eclipticLatitude'),
+    distance: number(distanceKm, 0) + ' ' + t('unit.km'),
   };
   const eventTime = cycles.some(({ kind }) => study.stops[kind].some(stop => stop.getTime() === date.getTime())) ? date.getTime() : '';
   return <section className="cycle-controls" aria-labelledby="cycle-study-title">
-    <header><h2 id="cycle-study-title">{t('Saros cycle')}</h2><strong>{number(elapsed / SAROS_DAYS * 100, 1)}%</strong></header>
-    <p>{t('After about 18 years, the Moon returns to nearly the same phase, orbital crossing, and distance. The three rings nearly line up at the white mark again.')}</p>
+    <header><h2 id="cycle-study-title">{t('relationships.sarosCycle')}</h2><strong>{number(elapsed / SAROS_DAYS * 100, 1)}%</strong></header>
+    <p>{t('lunarCycle.intro')}</p>
     <div className="study-timeline">
-      <label htmlFor="cycle-day">{t('Elapsed days')} · {number((date.getTime() - start) / DAY_MS, 2)}
+      <label htmlFor="cycle-day">{t('lunarCycle.elapsedDays')} · {number((date.getTime() - start) / DAY_MS, 2)}
         <strong>{date.toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' })}</strong></label>
       <input id="cycle-day" type="range" min={start} max={end} step="any" value={date.getTime()} onChange={event => seek(event.target.valueAsNumber)} />
     </div>
-    <div className="study-legend-heading"><span>{t('Three rhythms')}</span><span>{t('Mean turns / Saros')}</span></div>
+    <div className="study-legend-heading"><span>{t('lunarCycle.threeRhythms')}</span><span>{t('lunarCycle.meanTurnsSaros')}</span></div>
     <dl className="study-legend">{lunarCycles.map(({ kind, color, days, count, meaning }) => {
       const markerColor = '#' + color.toString(16).padStart(6, '0');
       return <div key={kind}>
@@ -58,13 +58,13 @@ export function LunarCycleControls({ study, date, onDate }: {
         <dd className="study-cycle-meaning">{t(meaning)}</dd>
       </div>;
     })}</dl>
-    <div className="study-actions"><select aria-label={t('Jump to orbital event')} value={eventTime} onChange={event => seek(Number(event.target.value))}>
-      <option value="" disabled>{t('Jump to orbital event')}</option>
+    <div className="study-actions"><select aria-label={t('lunarCycle.jumpToOrbitalEvent')} value={eventTime} onChange={event => seek(Number(event.target.value))}>
+      <option value="" disabled>{t('lunarCycle.jumpToOrbitalEvent')}</option>
       {cycles.map(({ kind, label, events }) => <optgroup key={kind} label={t(label)}>
         {study.stops[kind].map((stop, i) => <option key={stop.getTime()} value={stop.getTime()}>{t(events[i])}</option>)}
       </optgroup>)}
     </select>
     </div>
-    <p className="study-scale-note">{t('Body sizes and the Sun’s distance are adjusted for display.')}</p>
+    <p className="study-scale-note">{t('lunarCycle.scaleNote')}</p>
   </section>;
 }

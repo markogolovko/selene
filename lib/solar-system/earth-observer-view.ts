@@ -180,11 +180,11 @@ export function createEarthObserverView(options: {
   const brightMoonColor = new THREE.Color('#e4ecff');
   const eclipsedMoonColor = new THREE.Color('#b94c32');
 
-  const compass = [
-    { label: 'N', azimuth: 0 }, { label: 'NE', azimuth: 45 }, { label: 'E', azimuth: 90 }, { label: 'SE', azimuth: 135 },
-    { label: 'S', azimuth: 180 }, { label: 'SW', azimuth: 225 }, { label: 'W', azimuth: 270 }, { label: 'NW', azimuth: 315 },
-  ].map(({ label, azimuth }) => {
-    const element = document.createElement('span'); element.className = 'compass-label'; element.textContent = label; element.hidden = true; host.appendChild(element);
+  const compass = ([
+    { label: 'compass.N', azimuth: 0 }, { label: 'compass.NE', azimuth: 45 }, { label: 'compass.E', azimuth: 90 }, { label: 'compass.SE', azimuth: 135 },
+    { label: 'compass.S', azimuth: 180 }, { label: 'compass.SW', azimuth: 225 }, { label: 'compass.W', azimuth: 270 }, { label: 'compass.NW', azimuth: 315 },
+  ] as const).map(({ label, azimuth }) => {
+    const element = document.createElement('span'); element.className = 'compass-label'; element.textContent = t(label); element.hidden = true; host.appendChild(element);
     return { element, label, azimuth: azimuth * degrees };
   });
 
@@ -283,7 +283,8 @@ export function createEarthObserverView(options: {
   };
   const updateCompass = () => {
     compass.forEach(({ element, label, azimuth: compassAzimuth }) => {
-      if (element.textContent !== t(label)) element.textContent = t(label);
+      const caption = t(label);
+      if (element.textContent !== caption) element.textContent = caption;
       if (!observer) { element.hidden = true; return; }
       compassDirection.copy(observerNorth).multiplyScalar(Math.cos(compassAzimuth));
       compassDirection.addScaledVector(observerEast, Math.sin(compassAzimuth)).normalize();

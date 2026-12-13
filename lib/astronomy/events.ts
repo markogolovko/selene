@@ -3,16 +3,21 @@ import {
 } from 'astronomy-engine';
 import { APOPHIS_CLOSEST_APPROACH_MS } from './apophis';
 import { DAY_MS } from './time';
-import type { ObserverLocation } from './observer';
+import { namedObserverLocation, type ObserverLocation } from './observer';
 import { VOSTOK_LAUNCH_MS } from './vostok';
+import { englishMessage, type MessageKey } from '../language';
 
 export type AstronomyEventKind = 'equinox' | 'solstice' | 'solar-eclipse' | 'lunar-eclipse' | 'asteroid-flyby' | 'spaceflight';
 export type SolarEclipseObservation = { date: Date; location: ObserverLocation };
-export type AstronomyEvent = { date: Date; label: string; approximateStart?: boolean; observation?: SolarEclipseObservation; playbackDate?: Date } & (
+type EventLabel = { label: string; labelKey: MessageKey };
+export type AstronomyEvent = EventLabel & { date: Date; approximateStart?: boolean; observation?: SolarEclipseObservation; playbackDate?: Date } & (
   { kind: Exclude<AstronomyEventKind, 'spaceflight'> } | { kind: 'spaceflight'; mission: 'vostok-1' }
 );
+function eventLabel(labelKey: MessageKey): EventLabel {
+  return { label: englishMessage(labelKey), labelKey };
+}
 export const spaceflightEvents = [
-  { kind: 'spaceflight', mission: 'vostok-1', label: 'Vostok 1', date: new Date(VOSTOK_LAUNCH_MS) },
+  { kind: 'spaceflight', mission: 'vostok-1', ...eventLabel('spaceflight.vostok'), date: new Date(VOSTOK_LAUNCH_MS) },
 ] as const satisfies readonly AstronomyEvent[];
 export type SolarEclipseStart = { date: Date; approximate: boolean };
 const MINUTE_MS = 60_000;
@@ -29,7 +34,7 @@ export function apophisFlybyEvent(): AstronomyEvent {
   return {
     date,
     kind: 'asteroid-flyby',
-    label: 'Apophis Earth flyby',
+    ...eventLabel('calendar.apophisEarthFlyby'),
     playbackDate: new Date(date.getTime() - 6 * 60 * MINUTE_MS),
   };
 }
@@ -53,17 +58,15 @@ export function solarEclipseStart(eclipse: ReturnType<typeof SearchGlobalSolarEc
   return contact ? { date: contact.date, approximate: false } : { date: new Date(eclipse.peak.date.getTime() - 150 * MINUTE_MS), approximate: true };
 }
 
-function capitalize(value: string) { return value.charAt(0).toUpperCase() + value.slice(1); }
-
 function solarEclipseObservation(eclipse: ReturnType<typeof SearchGlobalSolarEclipse>): SolarEclipseObservation | undefined {
   const peak = eclipse.peak.date;
   // NASA lists Reykjavík within the August 2026 path of totality; the Sun is well above the horizon there.
   // https://science.nasa.gov/eclipses/future-eclipses/total-solar-eclipse-on-august-12-2026/
   const reykjavik = peak.getUTCFullYear() === 2026 && peak.getUTCMonth() === 7 && peak.getUTCDate() === 12 && eclipse.kind === 'total';
   const location: ObserverLocation | undefined = reykjavik
-    ? { label: 'Reykjavík', latitude: 64.1466, longitude: -21.9426, timeZone: 'Atlantic/Reykjavik' }
+    ? namedObserverLocation('observerLocation.reykjavik', 64.1466, -21.9426, 'Atlantic/Reykjavik')
     : eclipse.latitude !== undefined && eclipse.longitude !== undefined
-      ? { label: 'Eclipse center', latitude: eclipse.latitude, longitude: eclipse.longitude }
+      ? namedObserverLocation('observerLocation.eclipseCenter', eclipse.latitude, eclipse.longitude)
       : undefined;
   if (!location) return undefined;
   const local = SearchLocalSolarEclipse(eclipse.peak.AddDays(-1), new Observer(location.latitude, location.longitude, 0));
@@ -75,10 +78,10 @@ function solarEclipseObservation(eclipse: ReturnType<typeof SearchGlobalSolarEcl
 export function eventsForYear(year: number): AstronomyEvent[] {
   const seasons = Seasons(year);
   const events: AstronomyEvent[] = [
-    { date: seasons.mar_equinox.date, kind: 'equinox', label: 'March equinox' },
-    { date: seasons.jun_solstice.date, kind: 'solstice', label: 'June solstice' },
-    { date: seasons.sep_equinox.date, kind: 'equinox', label: 'September equinox' },
-    { date: seasons.dec_solstice.date, kind: 'solstice', label: 'December solstice' },
+    { date: seasons.mar_equinox.date, kind: 'equinox', ...eventLabel('calendar.marchEquinox') },
+    { date: seasons.jun_solstice.date, kind: 'solstice', ...eventLabel('calendar.juneSolstice') },
+    { date: seasons.sep_equinox.date, kind: 'equinox', ...eventLabel('calendar.septemberEquinox') },
+    { date: seasons.dec_solstice.date, kind: 'solstice', ...eventLabel('calendar.decemberSolstice') },
   ];
   const apophisFlyby = apophisFlybyEvent();
   if (apophisFlyby.date.getFullYear() === year) events.push(apophisFlyby);
@@ -88,13 +91,13 @@ export function eventsForYear(year: number): AstronomyEvent[] {
   let solar = SearchGlobalSolarEclipse(searchStart);
   while (solar.peak.date < searchEnd) {
     const start = solarEclipseStart(solar);
-    if (start.date.getFullYear() === year) events.push({ date: start.date, kind: 'solar-eclipse', label: `${capitalize(solar.kind)} solar eclipse`, approximateStart: start.approximate, observation: solarEclipseObservation(solar) });
+    if (start.date.getFullYear() === year) events.push({ date: start.date, kind: 'solar-eclipse', ...eventLabel(`calendar.solarEclipse.${solar.kind}`), approximateStart: start.approximate, observation: solarEclipseObservation(solar) });
     solar = NextGlobalSolarEclipse(solar.peak);
   }
   let lunar = SearchLunarEclipse(searchStart);
   while (lunar.peak.date < searchEnd) {
     const start = new Date(lunar.peak.date.getTime() - lunar.sd_penum * MINUTE_MS);
-    if (start.getFullYear() === year) events.push({ date: start, kind: 'lunar-eclipse', label: `${capitalize(lunar.kind)} lunar eclipse` });
+    if (start.getFullYear() === year) events.push({ date: start, kind: 'lunar-eclipse', ...eventLabel(`calendar.lunarEclipse.${lunar.kind}`) });
     lunar = NextLunarEclipse(lunar.peak);
   }
   return events.sort((first, second) => first.date.getTime() - second.date.getTime());

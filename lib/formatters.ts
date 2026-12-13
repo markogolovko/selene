@@ -5,9 +5,9 @@ export function formatMass(massKg: number): string {
   const exponent = Math.floor(Math.log10(massKg));
   const coefficient = massKg / 10 ** exponent;
   const power = String(exponent).split('').map((digit) => superscriptDigits[digit]).join('');
-  return `${new Intl.NumberFormat(locale(), { maximumSignificantDigits: 7 }).format(coefficient)} × 10${power} ${t('kg')}`;
+  return `${new Intl.NumberFormat(locale(), { maximumSignificantDigits: 7 }).format(coefficient)} × 10${power} ${t('unit.kg')}`;
 }
 export function formatKilometers(kilometers: number): string {
-  if (kilometers < 1) return `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(kilometers * 1_000)} ${t('m')}`;
-  return `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(kilometers)} ${t('km')}`;
+  if (kilometers < 1) return `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(kilometers * 1_000)} ${t('unit.m')}`;
+  return `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(kilometers)} ${t('unit.km')}`;
 }

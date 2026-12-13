@@ -1,3 +1,4 @@
+import { englishMessage } from '../language';
 import * as THREE from 'three';
 import type { BodyName } from '../solar-data';
 import type { EarthObserverView } from './earth-observer-view';
@@ -116,7 +117,7 @@ export function bindSceneInput(options: {
   };
   const contextLost = (event: Event) => {
     event.preventDefault(); onContextLost();
-    onError('The graphics connection was interrupted. Reload the page to restart the model.');
+    onError(englishMessage('sceneError.contextLost'));
   };
   canvas.addEventListener('pointerdown', pointerDown);
   host.addEventListener('pointerdown', labelPointerDown);

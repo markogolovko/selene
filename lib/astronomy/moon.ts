@@ -1,12 +1,18 @@
+import { englishMessage, t } from '../language';
 import * as THREE from 'three';
 import { EclipticGeoMoon, MoonPhase } from 'astronomy-engine';
 
 const degrees = Math.PI / 180;
-const phaseNames = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+const phaseNames = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'] as const;
 
 export type LunarCoordinates = { phaseAngle: number; latitude: number };
 export type MoonPhaseState = { illumination: number; name: string };
 export type EclipseState = { type: string; detail: string } | null;
+
+export function moonPhaseLabel(name: string): string {
+  const phase = phaseNames.find((phaseName) => phaseName === name);
+  return phase ? t(`moonPhase.${phase}`) : name;
+}
 
 export function lunarCoordinates(date: Date): LunarCoordinates {
   return { phaseAngle: MoonPhase(date) * degrees, latitude: EclipticGeoMoon(date).lat * degrees };
@@ -31,7 +37,7 @@ export function classifySceneEclipse(earthPosition: THREE.Vector3, moonPosition:
   const earthToMoon = moonPosition.clone().sub(earthPosition).normalize();
   const moonToSun = moonPosition.clone().multiplyScalar(-1).normalize();
   const moonToEarth = earthPosition.clone().sub(moonPosition).normalize();
-  if (earthToSun.angleTo(earthToMoon) < 0.025) return { type: 'Solar eclipse', detail: 'The Moon is crossing between Earth and the Sun.' };
-  if (moonToSun.angleTo(moonToEarth) < 0.025) return { type: 'Lunar eclipse', detail: 'Earth is crossing between the Moon and the Sun.' };
+  if (earthToSun.angleTo(earthToMoon) < 0.025) return { type: 'Solar eclipse', detail: englishMessage('sceneEclipse.solarDetail') };
+  if (moonToSun.angleTo(moonToEarth) < 0.025) return { type: 'Lunar eclipse', detail: englishMessage('sceneEclipse.lunarDetail') };
   return null;
 }

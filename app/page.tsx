@@ -1,6 +1,6 @@
 'use client';
 
-import { t, locale, restoreLanguage, setLanguage, subscribeLanguage } from '@/lib/language';
+import { englishMessage, t, locale, restoreLanguage, setLanguage, subscribeLanguage } from '@/lib/language';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -20,12 +20,16 @@ import { BodyDetails } from '@/components/solar-system/body-details';
 import { SimulationControls, SPEED_STOPS } from '@/components/solar-system/simulation-controls';
 import { type BodyName } from '@/lib/solar-data';
 import { createSolarSystem, type LandmarkSelection, type SolarSystem } from '@/lib/solar-system';
+import { landmarkText } from '@/lib/solar-system/earth-overlays';
+import type { EclipseState, MoonPhaseState } from '@/lib/astronomy/moon';
 import { registerExplorerTool } from '@/lib/explorer-tool';
 import { DEFAULT_OBSERVER, skyObservation, type ObserverLocation, type SkyTarget } from '@/lib/astronomy/observer';
 import { apophisFlybyEvent, eventPlaybackDate, type AstronomyEvent } from '@/lib/astronomy/events';
 import { VOSTOK_END_MS, VOSTOK_LAUNCH_MS } from '@/lib/astronomy/vostok';
 import { VostokMission } from '@/components/solar-system/vostok-mission';
 import { SpaceflightsPanel } from '@/components/solar-system/spaceflights-panel';
+
+const sceneErrorKeys = ['sceneError.textureLoadFailed', 'sceneError.contextLost', 'sceneError.webglUnavailable'] as const;
 
 export default function Home() {
   const language = useSyncExternalStore(subscribeLanguage, locale, () => 'en');
@@ -39,8 +43,8 @@ export default function Home() {
   const [reverseTime, setReverseTime] = useState(false);
   const [speedIndex, setSpeedIndex] = useState(0);
   const [simulationNow, setSimulationNow] = useState(() => new Date(0));
-  const [moonPhase, setMoonPhase] = useState({ illumination: 0, name: 'New Moon' });
-  const [eclipse, setEclipse] = useState<{ type: string; detail: string } | null>(null);
+  const [moonPhase, setMoonPhase] = useState<MoonPhaseState>({ illumination: 0, name: 'New Moon' });
+  const [eclipse, setEclipse] = useState<EclipseState>(null);
   const [orbits, setOrbits] = useState(true);
   const [labels, setLabels] = useState(true);
   const [realScale, setRealScale] = useState(false);
@@ -50,6 +54,7 @@ export default function Home() {
   const [observerTarget, setObserverTarget] = useState<SkyTarget>('Sun');
   const [uiHidden, setUiHidden] = useState(false);
   const [error, setError] = useState('');
+  const errorKey = sceneErrorKeys.find((key) => englishMessage(key) === error);
   const [studyPlaying, setStudyPlaying] = useState(false);
   const [study, setStudy] = useState<CycleStudy | MonthStudy | null>(null);
   const [vostokActive, setVostokActive] = useState(false);
@@ -92,7 +97,7 @@ export default function Home() {
     } catch {
       // Renderer startup can fail synchronously; show its error in the interface.
       // oxlint-disable-next-line react/react-compiler
-      setError('This browser could not start WebGL. Try a browser with hardware acceleration enabled.');
+      setError(englishMessage('sceneError.webglUnavailable'));
     }
     return () => { engine.current?.dispose(); engine.current = null; };
   }, [stopVostok]);
@@ -264,25 +269,25 @@ export default function Home() {
 
   return (
     <>
-      {study ? <button type="button" className="study-back" onClick={endStudy} aria-label={t('Back to Sun, Earth & Moon')}>← {t('Back')}</button> : <button
+      {study ? <button type="button" className="study-back" onClick={endStudy} aria-label={t('lunarCycle.backToRelationships')}>← {t('explorer.back')}</button> : <button
         className="interface-toggle-fallback"
         type="button"
-        aria-label={uiHidden ? t('Show interface') : t('Hide interface')}
+        aria-label={uiHidden ? t('explorer.showInterface') : t('explorer.hideInterface')}
         aria-pressed={uiHidden}
-        title={uiHidden ? t('Show interface') : t('Hide interface')}
+        title={uiHidden ? t('explorer.showInterface') : t('explorer.hideInterface')}
         onClick={() => setUiHidden((hidden) => !hidden)}
       >
-        {uiHidden ? <><Eye size={16} /><span>{t("Show UI")}</span></> : <><EyeOff size={16} /><span>{t("Hide UI")}</span></>}
+        {uiHidden ? <><Eye size={16} /><span>{t("explorer.showUi")}</span></> : <><EyeOff size={16} /><span>{t("explorer.hideUi")}</span></>}
       </button>}
     <main className={`observatory ${study ? 'cycle-study-active' : ''} ${vostokActive ? 'spaceflight-active' : ''} ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
       <div className="space-viewport" ref={host} />
-      {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={language === 'uk' ? `Пам’ятка: ${t(selectedLandmark.landmark.name)}` : `${selectedLandmark.landmark.name} landmark details`}>
-        <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label={t("Close landmark details")}>×</button>
-        <span>{t("EARTH LANDMARK")}</span>
-        <h3>{t(selectedLandmark.landmark.name)}</h3>
-        <p>{t(selectedLandmark.landmark.location)}</p>
-        <p>{t(selectedLandmark.landmark.description)}</p>
-        <small>{Math.abs(selectedLandmark.landmark.latitude).toFixed(4)}° {selectedLandmark.landmark.latitude >= 0 ? t('N') : t('S')} · {Math.abs(selectedLandmark.landmark.longitude).toFixed(4)}° {selectedLandmark.landmark.longitude >= 0 ? t('E') : t('W')}</small>
+      {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={t('explorer.landmarkDetails', { name: landmarkText(selectedLandmark.landmark, 'name') })}>
+        <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label={t("explorer.closeLandmark")}>×</button>
+        <span>{t("explorer.landmarkHeading")}</span>
+        <h3>{landmarkText(selectedLandmark.landmark, 'name')}</h3>
+        <p>{landmarkText(selectedLandmark.landmark, 'location')}</p>
+        <p>{landmarkText(selectedLandmark.landmark, 'description')}</p>
+        <small>{Math.abs(selectedLandmark.landmark.latitude).toFixed(4)}° {selectedLandmark.landmark.latitude >= 0 ? t('compass.N') : t('compass.S')} · {Math.abs(selectedLandmark.landmark.longitude).toFixed(4)}° {selectedLandmark.landmark.longitude >= 0 ? t('compass.E') : t('compass.W')}</small>
       </dialog>}
       {observerActive && <EclipseObserverPanel
         currentDate={simulationNow}
@@ -299,15 +304,15 @@ export default function Home() {
         onClose={() => { stopSkyView(); engine.current?.focus('Earth'); }}
       />}
       <header className="masthead">
-        <Link className="wordmark" href="/" aria-label={t("Selene's space home")}><Orbit size={27} strokeWidth={1.4} /> SELENE&apos;S SPACE</Link>
-        <fieldset className="language-picker" aria-label={language === 'uk' ? 'Мова' : 'Language'}>
+        <Link className="wordmark" href="/" aria-label={t("explorer.home")}><Orbit size={27} strokeWidth={1.4} /> SELENE&apos;S SPACE</Link>
+        <fieldset className="language-picker" aria-label={t('explorer.language')}>
           <button type="button" lang="en" aria-label="English" title="English" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
           <button type="button" lang="uk" aria-label="Українська" title="Українська" aria-pressed={language === 'uk'} onClick={() => setLanguage('uk')}>UA</button>
         </fieldset>
         <LightTravelPanel selected={selected} realScale={realScale} observerActive={observerActive} ready={ready} onSendLight={(from, to) => engine.current?.sendLight(from, to) ?? null} onClearLight={() => engine.current?.clearLight()} />
       </header>
       <section className="intro">
-        <h1>{t("Solar system")}</h1>
+        <h1>{t("explorer.title")}</h1>
         <div className="explorer-links">
           <RelationshipsPanel ready={ready} onStudy={startStudy} />
           <SpaceflightsPanel ready={ready && !error} onPlay={viewCalendarEvent} />
@@ -326,11 +331,11 @@ export default function Home() {
       {vostokActive
         ? <VostokMission landed={simulationNow.getTime() >= VOSTOK_END_MS - 1} />
         : <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />}
-      {error && <div className="scene-message" role="alert">{t(error)}</div>}
-      {!ready && !error && <output className="scene-message">{t("Preparing your solar system…")}</output>}
+      {error && <div className="scene-message" role="alert">{errorKey ? t(errorKey) : error}</div>}
+      {!ready && !error && <output className="scene-message">{t("explorer.loading")}</output>}
       <footer className="bottom-area">
         <SimulationControls playbackOnly={Boolean(study)} paused={study ? !studyPlaying : paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={study ? setStudyPaused : setExplorerPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={(date) => { stopVostok(); setSimulationDate(date); }} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
-        <div className="footer-meta"><span>{t("Drag to orbit · Scroll to zoom")}</span></div>
+        <div className="footer-meta"><span>{t("explorer.orbitInstructions")}</span></div>
       </footer>
     </main>
     </>

@@ -1,11 +1,20 @@
+import english from './en.json';
 import ukrainian from './uk.json';
 
 export type Language = 'en' | 'uk';
-const messages: Record<string, string> = ukrainian;
+export type MessageKey = keyof typeof english;
+
+const ukrainianMessages: Record<MessageKey, string> & Record<Exclude<keyof typeof ukrainian, MessageKey>, never> = ukrainian;
+const messages: Record<Language, Record<MessageKey, string>> = { en: english, uk: ukrainianMessages };
 const listeners = new Set<() => void>();
 let current: Language = 'en';
 export const locale = () => current;
-export const t = (text: string) => current === 'uk' ? messages[text] ?? text : text;
+export const englishMessage = (key: MessageKey) => english[key];
+
+export function t(key: MessageKey, values?: Record<string, string | number>): string {
+  const message = messages[current][key];
+  return values ? message.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(values[name] ?? placeholder)) : message;
+}
 export function subscribeLanguage(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

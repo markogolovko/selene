@@ -1,3 +1,4 @@
+import type { MoonPhaseState, EclipseState } from '../astronomy/moon';
 import type { LunarCycle } from '../astronomy/lunar-cycle';
 import type { BodyName } from '../solar-data';
 
@@ -12,8 +13,7 @@ export type SolarSystemCallbacks = {
   onReady: () => void;
   onObserverFreeLook: () => void;
 };
-export type MoonPhaseState = { illumination: number; name: string };
-export type EclipseState = { type: string; detail: string } | null;
+export type { MoonPhaseState, EclipseState } from '../astronomy/moon';
 export type LightTravel = { distanceKm: number; travelSeconds: number };
 export interface SolarSystem {
   focus(name: BodyName | null): void;
