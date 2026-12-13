@@ -1,4 +1,5 @@
 import type { MoonPhaseState, EclipseState } from '../astronomy/moon';
+import type { SpaceflightMission } from '../astronomy/spaceflights';
 import type { LunarCycle } from '../astronomy/lunar-cycle';
 import type { BodyName } from '../solar-data';
 
@@ -18,6 +19,7 @@ export type LightTravel = { distanceKm: number; travelSeconds: number };
 export interface SolarSystem {
   focus(name: BodyName | null): void;
   setLunarCycle(kind: LunarCycle | 'all' | 'months' | null, end?: Date): void;
+  setSpaceflight(mission: SpaceflightMission | null, onComplete?: () => void): void;
   setVostokFlight(active: boolean, onComplete?: () => void): void;
   focusStars(): void;
   setEarthObserver(next: EarthObserver | null): void;

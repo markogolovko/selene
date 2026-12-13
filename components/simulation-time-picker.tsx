@@ -5,7 +5,7 @@ import { t, locale, type Language } from '@/lib/language';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { uk } from 'react-day-picker/locale';
 import { CalendarDays, RotateCcw } from 'lucide-react';
-import { eventPlaybackDate, eventsForYear, sameLocalDay, spaceflightEvents, type AstronomyEvent } from '@/lib/astronomy/events';
+import { eventPlaybackDate, eventsForYear, sameLocalDay, type AstronomyEvent } from '@/lib/astronomy/events';
 import { observerLocationLabel } from '@/lib/astronomy/observer';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -64,17 +64,6 @@ const CalendarEditor = memo(function CalendarEditor({ initialValue, language, on
   return (
     <>
       <div className="time-popover-heading"><span>{t("calendar.dateTimeHeading")}</span><button onClick={setNow}><RotateCcw size={13} /> {t("calendar.setToNow")}</button></div>
-      <select className="spaceflight-picker" aria-label={t('spaceflight.jumpToFlight')} value="" onChange={(event) => {
-        const flight = spaceflightEvents.find((item) => item.mission === event.target.value);
-        if (!flight) return;
-        const date = new Date(flight.date);
-        setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
-        setPickerDate(date);
-        setCaptionPicker(null);
-      }}>
-        <option value="">{t('spaceflight.heading')}</option>
-        {spaceflightEvents.map((flight) => <option key={flight.mission} value={flight.mission}>{t(flight.labelKey)} · {flight.date.getFullYear()}</option>)}
-      </select>
       <Calendar
         locale={language === 'uk' ? uk : undefined}
         mode="single"

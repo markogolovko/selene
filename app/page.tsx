@@ -25,7 +25,8 @@ import type { EclipseState, MoonPhaseState } from '@/lib/astronomy/moon';
 import { registerExplorerTool } from '@/lib/explorer-tool';
 import { DEFAULT_OBSERVER, skyObservation, type ObserverLocation, type SkyTarget } from '@/lib/astronomy/observer';
 import { apophisFlybyEvent, eventPlaybackDate, type AstronomyEvent } from '@/lib/astronomy/events';
-import { VOSTOK_END_MS, VOSTOK_LAUNCH_MS } from '@/lib/astronomy/vostok';
+import { spaceflightMissions, type SpaceflightMission } from '@/lib/astronomy/spaceflights';
+import { ApolloMission } from '@/components/solar-system/apollo-mission';
 import { VostokMission } from '@/components/solar-system/vostok-mission';
 import { SpaceflightsPanel } from '@/components/solar-system/spaceflights-panel';
 
@@ -57,13 +58,13 @@ export default function Home() {
   const errorKey = sceneErrorKeys.find((key) => englishMessage(key) === error);
   const [studyPlaying, setStudyPlaying] = useState(false);
   const [study, setStudy] = useState<CycleStudy | MonthStudy | null>(null);
-  const [vostokActive, setVostokActive] = useState(false);
+  const [mission, setMission] = useState<SpaceflightMission | null>(null);
   const [ready, setReady] = useState(false);
   const speed = SPEED_STOPS[speedIndex].daysPerSecond * (reverseTime ? -1 : 1);
   const engineOptions = useRef({ paused, speed, orbits, labels, realScale });
-  const stopVostok = useCallback(() => {
-    engine.current?.setVostokFlight(false);
-    setVostokActive(false);
+  const stopSpaceflight = useCallback(() => {
+    engine.current?.setSpaceflight(null);
+    setMission(null);
   }, []);
   const stopSkyView = useCallback(() => {
     engine.current?.setEarthObserver(null);
@@ -71,7 +72,7 @@ export default function Home() {
     setObserverFreeLook(false);
   }, []);
   const focus = useCallback((name: BodyName | null) => {
-    stopVostok();
+    stopSpaceflight();
     engine.current?.setLunarCycle(null);
     setStudy(null);
     setStarOverview(false);
@@ -85,12 +86,12 @@ export default function Home() {
       engine.current?.setOptions(next);
     }
     engine.current?.focus(name);
-  }, [stopSkyView, stopVostok]);
+  }, [stopSkyView, stopSpaceflight]);
 
   useEffect(() => {
     if (!host.current) return;
     try {
-      engine.current = createSolarSystem(host.current, (name) => { stopVostok(); engine.current?.setLunarCycle(null); setStudy(null); setSelected(name); setStarOverview(false); }, setSelectedLandmark, setError, () => {
+      engine.current = createSolarSystem(host.current, (name) => { stopSpaceflight(); engine.current?.setLunarCycle(null); setStudy(null); setSelected(name); setStarOverview(false); }, setSelectedLandmark, setError, () => {
         setSimulationNow(engine.current?.getDate() ?? new Date());
         setReady(true);
       }, () => setObserverFreeLook(true));
@@ -100,7 +101,7 @@ export default function Home() {
       setError(englishMessage('sceneError.webglUnavailable'));
     }
     return () => { engine.current?.dispose(); engine.current = null; };
-  }, [stopVostok]);
+  }, [stopSpaceflight]);
   useEffect(() => {
     const next = study ? { paused: !studyPlaying, speed, orbits: true, labels: true, realScale: true } : { paused, speed, orbits, labels, realScale };
     engineOptions.current = next;
@@ -110,7 +111,11 @@ export default function Home() {
     const timer = window.setInterval(() => {
       const currentDate = engine.current?.getDate();
       if (currentDate) setSimulationNow(currentDate);
-      if (vostokActive && reverseTime && currentDate && currentDate.getTime() <= VOSTOK_LAUNCH_MS) setPaused(true);
+      if (mission && currentDate) {
+        const { launch, end } = spaceflightMissions[mission];
+        const now = currentDate.getTime();
+        if ((reverseTime && now <= launch + 1) || (!reverseTime && mission === 'apollo-11' && now >= end - 1)) setPaused(true);
+      }
       if (study && currentDate) {
         const boundary = reverseTime ? study.epoch.getTime() : study.end.getTime();
         if (reverseTime ? currentDate.getTime() <= boundary : currentDate.getTime() >= boundary - 1) setStudyPlaying(false);
@@ -119,9 +124,9 @@ export default function Home() {
       const currentMoonPhase = engine.current?.getMoonPhase();
       if (currentMoonPhase) setMoonPhase(currentMoonPhase);
       setEclipse(engine.current?.getEclipseState() ?? null);
-    }, study || vostokActive ? 100 : 1_000);
+    }, study || mission ? 100 : 1_000);
     return () => window.clearInterval(timer);
-  }, [study, reverseTime, vostokActive]);
+  }, [study, reverseTime, mission]);
   useEffect(() => registerExplorerTool((name) => {
     if (!engine.current) throw new Error('The solar system is not ready.');
     if (study) throw new Error('Return to the explorer before selecting another object.');
@@ -131,24 +136,27 @@ export default function Home() {
     engine.current?.setDate(date);
     setSimulationNow(date);
   }, []);
-  const startVostok = () => {
+  const startSpaceflight = (next: SpaceflightMission) => {
     const model = engine.current;
     if (!model) return;
-    setSimulationDate(new Date(VOSTOK_LAUNCH_MS));
+    setSimulationDate(new Date(spaceflightMissions[next].launch));
     focus('Earth');
-    model.setVostokFlight(true, () => setVostokActive(false));
-    const playbackOptions = { ...engineOptions.current, paused: false, speed: SPEED_STOPS[1].daysPerSecond };
+    model.setSpaceflight(next, () => setMission(null));
+    const playbackSpeed = next === 'apollo-11' ? 4 : 1;
+    const playbackOptions = { ...engineOptions.current, paused: false, speed: SPEED_STOPS[playbackSpeed].daysPerSecond };
     engineOptions.current = playbackOptions;
     model.setOptions(playbackOptions);
-    setVostokActive(true);
+    setMission(next);
     setPaused(false);
     setReverseTime(false);
-    setSpeedIndex(1);
+    setSpeedIndex(playbackSpeed);
   };
   const setExplorerPaused = (value: boolean) => {
-    if (!value && vostokActive) {
+    if (!value && mission) {
       const now = engine.current?.getDate().getTime() ?? simulationNow.getTime();
-      if (reverseTime && now <= VOSTOK_LAUNCH_MS) setSimulationDate(new Date(VOSTOK_END_MS));
+      const { launch, end } = spaceflightMissions[mission];
+      if (reverseTime && now <= launch + 1) setSimulationDate(new Date(end));
+      if (!reverseTime && mission === 'apollo-11' && now >= end - 1) setSimulationDate(new Date(launch));
     }
     setPaused(value);
   };
@@ -166,7 +174,7 @@ export default function Home() {
   const startStudy = (kind: 'saros' | 'months') => {
     const model = engine.current;
     if (!model) return;
-    stopVostok();
+    stopSpaceflight();
     const originalDate = model.getDate();
     let next: CycleStudy | MonthStudy;
     if (kind === 'months') {
@@ -212,7 +220,7 @@ export default function Home() {
     engine.current?.setEarthObserver({ latitude: observerLocation.latitude, longitude: observerLocation.longitude, target });
   };
   const viewSkyFromEarth = () => {
-    stopVostok();
+    stopSpaceflight();
     const target: SkyTarget = 'Sun';
     setObserverActive(true);
     setObserverFreeLook(false);
@@ -241,11 +249,11 @@ export default function Home() {
     engine.current?.zoomEarthObserver(-43);
   };
   const viewCalendarEvent = (event: AstronomyEvent) => {
-    if (event.kind === 'spaceflight' && event.mission === 'vostok-1') {
-      startVostok();
+    if (event.kind === 'spaceflight') {
+      startSpaceflight(event.mission);
       return;
     }
-    stopVostok();
+    stopSpaceflight();
     if (event.kind === 'solar-eclipse' && event.observation) {
       viewSolarEclipse(event);
       return;
@@ -279,7 +287,7 @@ export default function Home() {
       >
         {uiHidden ? <><Eye size={16} /><span>{t("explorer.showUi")}</span></> : <><EyeOff size={16} /><span>{t("explorer.hideUi")}</span></>}
       </button>}
-    <main className={`observatory ${study ? 'cycle-study-active' : ''} ${vostokActive ? 'spaceflight-active' : ''} ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
+    <main className={`observatory ${study ? 'cycle-study-active' : ''} ${mission ? 'spaceflight-active' : ''} ${observerActive ? 'eclipse-observer-active' : ''} ${uiHidden ? 'interface-hidden' : ''} ${starOverview && realScale && selected === null ? 'interstellar-overview' : ''}`}>
       <div className="space-viewport" ref={host} />
       {selectedLandmark && <dialog open className="landmark-popover" style={{ left: selectedLandmark.x, top: selectedLandmark.y }} aria-label={t('explorer.landmarkDetails', { name: landmarkText(selectedLandmark.landmark, 'name') })}>
         <button className="landmark-close" onClick={() => setSelectedLandmark(null)} aria-label={t("explorer.closeLandmark")}>×</button>
@@ -321,20 +329,21 @@ export default function Home() {
       {study?.kind === 'saros' && <LunarCycleControls study={study} date={simulationNow} onDate={seekStudy} />}
       {study?.kind === 'months' && <LunarMonths study={study} date={simulationNow} onDate={seekStudy} />}
       <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
-        stopVostok();
+        stopSpaceflight();
         stopSkyView();
         setSelected(null);
         setSelectedLandmark(null);
         engine.current?.focusStars();
         setStarOverview(true);
       }} />
-      {vostokActive
-        ? <VostokMission landed={simulationNow.getTime() >= VOSTOK_END_MS - 1} />
+      {mission === 'vostok-1'
+        ? <VostokMission landed={simulationNow.getTime() >= spaceflightMissions[mission].end - 1} />
+        : mission === 'apollo-11' ? <ApolloMission date={simulationNow} />
         : <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />}
       {error && <div className="scene-message" role="alert">{errorKey ? t(errorKey) : error}</div>}
       {!ready && !error && <output className="scene-message">{t("explorer.loading")}</output>}
       <footer className="bottom-area">
-        <SimulationControls playbackOnly={Boolean(study)} paused={study ? !studyPlaying : paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={study ? setStudyPaused : setExplorerPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={(date) => { stopVostok(); setSimulationDate(date); }} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
+        <SimulationControls playbackOnly={Boolean(study)} paused={study ? !studyPlaying : paused} reverseTime={reverseTime} setReverseTime={setReverseTime} speedIndex={speedIndex} setPaused={study ? setStudyPaused : setExplorerPaused} setSpeedIndex={setSpeedIndex} simulationNow={simulationNow} setSimulationDate={(date) => { stopSpaceflight(); setSimulationDate(date); }} onEventView={viewCalendarEvent} ready={ready} orbits={orbits} labels={labels} realScale={realScale} observerActive={observerActive} setOrbits={setOrbits} setLabels={setLabels} setRealScale={(value) => { setRealScale(value); setStarOverview(false); }} reset={() => { const now = new Date(); focus(null); setPaused(false); setReverseTime(false); setSpeedIndex(0); setSimulationNow(now); setOrbits(true); setLabels(true); setRealScale(false); engine.current?.reset(); }} />
         <div className="footer-meta"><span>{t("explorer.orbitInstructions")}</span></div>
       </footer>
     </main>

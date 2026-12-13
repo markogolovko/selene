@@ -176,7 +176,6 @@ dt { color: #8590a0; } dd { margin: 0; color: #d4dae4; text-align: right; font-v
 .calendar-legend .lunar-eclipse, .selected-date-events .lunar-eclipse { background: #a996e8; }
 .calendar-legend .asteroid-flyby, .selected-date-events .asteroid-flyby { background: #76c9e8; }
 .calendar-legend .spaceflight, .selected-date-events .spaceflight { background: #f0adbe; }
-.spaceflight-picker { display: block; width: 100%; margin: 6px 0; padding: 5px 8px; border: 1px solid #ffffff20; border-radius: 5px; background: #111821; color: #d7dfce; font-size: 12px; color-scheme: dark; }
 .selected-date-events { display: grid; align-content: start; gap: 6px; min-height: 76px; max-height: 118px; overflow-y: auto; padding: 8px 5px; }
 .selected-date-event { display: grid; grid-template-columns: 1fr; align-items: stretch; overflow: hidden; border-radius: 5px; background: #ffffff05; }
 .selected-date-events button { display: flex; align-items: center; gap: 7px; border: 0; color: #d9dfd0; font-size: 11px; }

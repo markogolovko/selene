@@ -4,21 +4,22 @@ import {
 import { APOPHIS_CLOSEST_APPROACH_MS } from './apophis';
 import { DAY_MS } from './time';
 import { namedObserverLocation, type ObserverLocation } from './observer';
-import { VOSTOK_LAUNCH_MS } from './vostok';
+import { spaceflightMissions, type SpaceflightMission } from './spaceflights';
 import { englishMessage, type MessageKey } from '../language';
 
 export type AstronomyEventKind = 'equinox' | 'solstice' | 'solar-eclipse' | 'lunar-eclipse' | 'asteroid-flyby' | 'spaceflight';
 export type SolarEclipseObservation = { date: Date; location: ObserverLocation };
 type EventLabel = { label: string; labelKey: MessageKey };
 export type AstronomyEvent = EventLabel & { date: Date; approximateStart?: boolean; observation?: SolarEclipseObservation; playbackDate?: Date } & (
-  { kind: Exclude<AstronomyEventKind, 'spaceflight'> } | { kind: 'spaceflight'; mission: 'vostok-1' }
+  { kind: Exclude<AstronomyEventKind, 'spaceflight'> } | { kind: 'spaceflight'; mission: SpaceflightMission }
 );
 function eventLabel(labelKey: MessageKey): EventLabel {
   return { label: englishMessage(labelKey), labelKey };
 }
-export const spaceflightEvents = [
-  { kind: 'spaceflight', mission: 'vostok-1', ...eventLabel('spaceflight.vostok'), date: new Date(VOSTOK_LAUNCH_MS) },
-] as const satisfies readonly AstronomyEvent[];
+export const spaceflightEvents = (Object.keys(spaceflightMissions) as SpaceflightMission[]).map((mission) => {
+  const { labelKey, launch } = spaceflightMissions[mission];
+  return { kind: 'spaceflight', mission, ...eventLabel(labelKey), date: new Date(launch) } as const;
+});
 export type SolarEclipseStart = { date: Date; approximate: boolean };
 const MINUTE_MS = 60_000;
 const SUN_RADIUS_KM = 695_700;
