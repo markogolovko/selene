@@ -23,13 +23,14 @@ import { createDistanceScale } from './solar-system/distance-scale';
 import { navigationTouchAction, navigationZoomSpeed } from './solar-system/navigation';
 import { createVostokFlight } from './solar-system/vostok-flight';
 import { createApolloFlight } from './solar-system/apollo-flight';
-import { APOLLO_END_MS, APOLLO_LAUNCH_MS, apolloTimeline } from './astronomy/apollo';
-import type { SpaceflightMission } from './astronomy/spaceflights';
+import { createArtemisFlight } from './solar-system/artemis-flight';
+import { spaceflightMissions, type SpaceflightMission } from './astronomy/spaceflights';
 import { VOSTOK_DURATION_SECONDS, VOSTOK_END_MS, VOSTOK_LAUNCH_MS } from './astronomy/vostok';
 
 import type { SolarSystem, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
 export type { SolarSystem, Landmark, LandmarkSelection, EarthObserver, SolarSystemOptions, LightTravel } from './solar-system/types';
 type Options = SolarSystemOptions;
+type LunarFlight = Exclude<SpaceflightMission, 'vostok-1'>;
 const sceneAU = 14;
 export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyName | null) => void, onLandmarkSelect: (selection: LandmarkSelection) => void, onError: (message: string) => void, onReady: () => void, onObserverFreeLook: () => void): SolarSystem {
   const scene = new THREE.Scene();
@@ -49,7 +50,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   let observerView: EarthObserverView | null = null;
   let starNavigation = false;
   let vostokActive = false;
-  let apolloActive = false;
+  let lunarFlight: LunarFlight | null = null;
   const updateTouchAction = () => {
     const action = navigationTouchAction(mobileMedia.matches, Boolean(observerView?.active), starNavigation || camera.far > 2500);
     if (renderer.domElement.style.touchAction !== action) renderer.domElement.style.touchAction = action;
@@ -97,10 +98,21 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   const { paths, objects, objectByName, orbitLines, earth, moon, refreshOrbitLines } = bodyScene;
   const vostok = createVostokFlight(resources);
   earth.mesh.add(vostok.group);
-  const apollo = createApolloFlight(resources, earth, moon);
-  scene.add(apollo.group);
-  const apolloStartDay = dateToSimulationDays(new Date(APOLLO_LAUNCH_MS));
-  const apolloEndDay = dateToSimulationDays(new Date(APOLLO_END_MS));
+  function addLunarFlight(mission: LunarFlight, flight: ReturnType<typeof createApolloFlight>) {
+    const { launch, end } = spaceflightMissions[mission];
+    scene.add(flight.group);
+    return {
+      ...flight,
+      startDay: dateToSimulationDays(new Date(launch)),
+      endDay: dateToSimulationDays(new Date(end)),
+      duration: (end - launch) / 1000,
+    };
+  }
+  const lunarFlights = {
+    'apollo-11': addLunarFlight('apollo-11', createApolloFlight(resources, earth, moon)),
+    'artemis-ii': addLunarFlight('artemis-ii', createArtemisFlight(resources, earth, moon)),
+  };
+  const lunarFlightList = Object.values(lunarFlights);
   const vostokStartDay = dateToSimulationDays(new Date(VOSTOK_LAUNCH_MS));
   const vostokEndDay = dateToSimulationDays(new Date(VOSTOK_END_MS));
   const vostokBearing = new THREE.Vector3();
@@ -249,29 +261,34 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       focusCamera.focus('Earth', true);
     }
   }
-  function setApolloFlight(active: boolean) {
-    if (active === apolloActive) return;
-    apolloActive = active;
+  function setLunarFlight(mission: LunarFlight | null) {
+    if (mission === lunarFlight) return;
+    lunarFlight = mission;
+    const active = mission !== null;
     followingFlight = active;
     bodyScene.earthOverlayOpacity.value = active ? 0 : 1;
     ambientLight.intensity = active ? 1.65 : 0.32;
     if (active) {
       focusCamera.cancel();
-      setApolloCameraLimits();
+      setLunarFlightCameraLimits();
     } else if (selected === 'Earth') {
       focusCamera.focus('Earth', true);
     }
   }
-  function setApolloCameraLimits() {
+  function setLunarFlightCameraLimits() {
     const radius = bodyRadius(moon.body);
     controls.minDistance = radius * 1.8;
     camera.near = radius * 0.05;
     camera.updateProjectionMatrix();
   }
   function setSpaceflight(mission: SpaceflightMission | null, onComplete?: () => void) {
-    if (mission !== 'apollo-11') setApolloFlight(false);
-    setVostokFlight(mission === 'vostok-1', onComplete);
-    if (mission === 'apollo-11') setApolloFlight(true);
+    if (mission === 'vostok-1') {
+      setLunarFlight(null);
+      setVostokFlight(true, onComplete);
+    } else {
+      setVostokFlight(false);
+      setLunarFlight(mission);
+    }
   }
   controls.addEventListener('start', cancelCameraFollow);
   function resize() {
@@ -300,11 +317,12 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
   let firstFrame = true;
   renderer.setAnimationLoop((now) => {
     const elapsed = Math.min((now - previous) / 1000, 0.05); previous = now;
+    const activeLunarFlight = lunarFlight ? lunarFlights[lunarFlight] : null;
     if (!document.hidden && !options.paused && landingElapsed === 0) {
       days += elapsed * options.speed;
       if (lunarCycle) days = THREE.MathUtils.clamp(days, cycleStartDay, cycleEndDay);
       if (vostokActive) days = THREE.MathUtils.clamp(days, vostokStartDay, vostokEndDay);
-      if (apolloActive) days = THREE.MathUtils.clamp(days, apolloStartDay, apolloEndDay);
+      if (activeLunarFlight) days = THREE.MathUtils.clamp(days, activeLunarFlight.startDay, activeLunarFlight.endDay);
     }
     const earthObserver = observerView!.current;
     const selectedSystem = updateBodies();
@@ -314,10 +332,16 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       const position = vostok.update(second);
       earth.mesh.localToWorld(vostokBearing.copy(position)).sub(earth.group.position);
     }
-    apollo.group.visible = !lunarCycle && !earthObserver && days >= apolloStartDay && (days < apolloEndDay || (apolloActive && days === apolloEndDay));
-    const apolloDistance = apollo.group.visible
-      ? apollo.update(THREE.MathUtils.clamp(Math.round((days - apolloStartDay) * 86_400_000) / 1000, 0, apolloTimeline.splashdown))
-      : 0;
+    let lunarFlightDistance = 0;
+    for (const flight of lunarFlightList) {
+      const { group, startDay, endDay, duration } = flight;
+      group.visible = !lunarCycle && !earthObserver && days >= startDay && (days < endDay || (flight === activeLunarFlight && days === endDay));
+      if (group.visible) {
+        const second = THREE.MathUtils.clamp(Math.round((days - startDay) * 86_400_000) / 1000, 0, duration);
+        const distance = flight.update(second);
+        if (flight === activeLunarFlight) lunarFlightDistance = distance;
+      }
+    }
     if (vostokActive && (landingElapsed > 0 || (days === vostokEndDay && options.speed > 0 && !options.paused))) {
       if (landingElapsed === 0) {
         landingBearing.subVectors(camera.position, controls.target);
@@ -388,14 +412,14 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     const target = selected ? objectByName.get(selected)?.group.position ?? null : null;
     if (earthObserver) {
       observerView!.update(simulationDaysToDate(days));
-    } else if (apolloActive && apollo.group.visible) {
+    } else if (activeLunarFlight?.group.visible) {
       if (followingFlight) {
-        const distance = apolloDistance / Math.min(camera.aspect, 1);
-        camera.position.copy(apollo.frameTarget).addScaledVector(apollo.cameraBearing, distance);
+        const distance = lunarFlightDistance / Math.min(camera.aspect, 1);
+        camera.position.copy(activeLunarFlight.frameTarget).addScaledVector(activeLunarFlight.cameraBearing, distance);
       } else {
-        camera.position.add(apollo.frameTarget).sub(controls.target);
+        camera.position.add(activeLunarFlight.frameTarget).sub(controls.target);
       }
-      controls.target.copy(apollo.frameTarget);
+      controls.target.copy(activeLunarFlight.frameTarget);
     } else if (vostokActive) {
       if (followingFlight && landingElapsed > 0) {
         // Rotate around Earth at the current distance so the camera never
@@ -492,15 +516,15 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
           controls.target.copy(earth.group.position);
           camera.position.copy(controls.target).add(scaleCameraOffset);
           setVostokCameraLimits(radius);
-        } else if (apolloActive) {
+        } else if (lunarFlight) {
           const scaleRatio = orbitRadius(moon.body, realScale) / orbitRadius(moon.body, options.realScale);
           scaleCameraOffset.subVectors(camera.position, controls.target).multiplyScalar(scaleRatio);
           camera.position.copy(controls.target).add(scaleCameraOffset);
-          setApolloCameraLimits();
+          setLunarFlightCameraLimits();
         } else if (selected === 'Apophis') {
           updateBodies();
           focusCamera.focus(selected, true);
-        } else if (options.realScale && !next.realScale && selected && focusedItem && previousRadius > 0) {
+        } else if (selected && focusedItem && previousRadius > 0 && (selected === 'International Space Station' || (options.realScale && !next.realScale))) {
           updateBodies();
           const nextRadius = calculateBodyRadius(focusedItem.body, realScale);
           scaleCameraOffset.copy(camera.position).sub(controls.target).multiplyScalar(nextRadius / previousRadius);

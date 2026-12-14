@@ -55,6 +55,10 @@ export const bodies = [
   // spins are illustrative; these non-transiting planets have no measured radii.
   { name: 'Proxima b', parent: 'Proxima Centauri', orbitRadiusKm: 0.04848 * 149_597_870.7, phaseDegrees: 130, color: '#b9a28c', radius: 0.18, physicalRadiusKm: 6_378.137, radiusBasis: 'Illustrative', massKg: 1.055 * 5.97217e24, distance: 4.2, eccentricity: 0, inclination: 0, periapsis: 0, rotationPeriod: 11.18465, period: 11.18465, kind: 'CONFIRMED EXOPLANET' },
   { name: 'Proxima d', parent: 'Proxima Centauri', orbitRadiusKm: 0.02881 * 149_597_870.7, phaseDegrees: 300, color: '#a88e81', radius: 0.13, physicalRadiusKm: 0.65 * 6_378.137, radiusBasis: 'Illustrative', massKg: 0.260 * 5.97217e24, distance: 2.6, eccentricity: 0, inclination: 0, periapsis: 0, rotationPeriod: 5.12338, period: 5.12338, kind: 'CONFIRMED EXOPLANET' },
+  // Representative circular orbit, with an illustrative node and phase.
+  // https://science.nasa.gov/earth/earth-observatory/human-spaceflight-factsheet/
+  // https://www.nasa.gov/international-space-station/space-station-facts-and-figures/
+  { name: 'International Space Station', parent: 'Earth', orbitRadiusKm: 6_778.137, phaseDegrees: 0, color: '#8bb8ff', radius: 0.005, physicalRadiusKm: 0.0545, radiusBasis: 'Half-span', massKg: 419_725, distance: 0.9 * (6_778.137 / 6_378.137), eccentricity: 0, inclination: 51.6, periapsis: 0, ascendingNode: 0, orbitReferencePlane: { kind: 'equatorial' }, rotationPeriod: 92.5 / 1440, period: 92.5 / 1440, kind: 'SPACE STATION' },
 ] as const;
 
 export type BodyName = (typeof bodies)[number]['name'];

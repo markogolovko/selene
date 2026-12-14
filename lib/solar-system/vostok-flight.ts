@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VOSTOK_ALTITUDE_REFERENCE_KM, VOSTOK_DURATION_SECONDS, VOSTOK_EJECTION_SECOND, VOSTOK_ENTRY_SECOND, vostokAltitudeKm, vostokGroundTrack } from '../astronomy/vostok';
+import { VOSTOK_ALTITUDE_REFERENCE_KM, VOSTOK_DURATION_SECONDS, VOSTOK_ENTRY_SECOND, vostokAltitudeKm, vostokGroundTrack } from '../astronomy/vostok';
 import type { ResourceRegistry } from './resources';
 
 const radians = Math.PI / 180;
@@ -61,7 +61,6 @@ export function createVostokFlight(resources: ResourceRegistry) {
       vostokPosition(Math.min(second + 1, VOSTOK_DURATION_SECONDS), tangent).sub(marker.position);
       if (tangent.lengthSq() > 0) marker.quaternion.setFromUnitVectors(up, tangent.normalize());
       serviceModule.visible = second < VOSTOK_ENTRY_SECOND;
-      capsule.scale.setScalar(second >= VOSTOK_EJECTION_SECOND ? 0.75 : 1);
       marker.position.multiplyScalar(1.01);
       const lastFlown = Math.floor(second / sampleInterval);
       flownGeometry.setDrawRange(0, lastFlown + 1);

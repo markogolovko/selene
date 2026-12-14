@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { bodies, findBody, isSatellite } from '../lib/solar-data';
-import { orbitalPosition, orbitRadius, solveEccentricAnomaly } from '../lib/solar-system/orbit-math';
+import { bodyRadius, initialOrbitalPhase, KILOMETERS_PER_AU, orbitalAngle, orbitalPosition, orbitRadius, SCENE_AU, solveEccentricAnomaly } from '../lib/solar-system/orbit-math';
 import { planetEquatorialOrientation } from '../lib/solar-system/orbit-frames';
 import { writeKeplerOrbitPath } from '../lib/solar-system/orbit-path';
 
@@ -59,13 +59,15 @@ describe('orbital reference frames', () => {
   });
 
   it('tilts every satellite orbit around its own JPL reference pole and node', () => {
+    // J2000 equatorial poles, including Neptune's periodic correction.
+    // Uranian satellites follow the spin pole, opposite the IAU north pole.
+    const equatorialPoles = new Map<string, [number, number]>([
+      ['Earth', [-90, 90]], ['Uranus', [77.311, 15.175]], ['Neptune', [299.33373897169497, 42.950359021491394]],
+    ]);
     for (const body of bodies) {
       if (!('orbitReferencePlane' in body)) continue;
       const plane = body.orbitReferencePlane;
-      // J2000 equatorial poles, including Neptune's periodic correction.
-      // Uranian satellites follow the spin pole, opposite the IAU north pole.
-      const ra = plane.kind === 'Laplace' ? plane.poleRA : body.parent === 'Uranus' ? 77.311 : 299.33373897169497;
-      const dec = plane.kind === 'Laplace' ? plane.poleDec : body.parent === 'Uranus' ? 15.175 : 42.950359021491394;
+      const [ra, dec] = plane.kind === 'Laplace' ? [plane.poleRA, plane.poleDec] : equatorialPoles.get(body.parent)!;
       const pole = poleAt(ra, dec);
       const node = new THREE.Vector3(-Math.sin(ra * radians), Math.cos(ra * radians), 0);
       const tangent = new THREE.Vector3().crossVectors(pole, node);
@@ -85,6 +87,20 @@ describe('orbital reference frames', () => {
         }
       }
     }
+  });
+
+  it('keeps the station in low Earth orbit while following simulation time at both scales', () => {
+    const station = findBody('International Space Station');
+    const earth = findBody('Earth');
+    const phase = initialOrbitalPhase(station, 0);
+    for (const realScale of [false, true]) {
+      const start = orbitalPosition(station, orbitalAngle(station, 0, phase), realScale);
+      const halfOrbit = orbitalPosition(station, orbitalAngle(station, 92.5 / (2 * 1440), phase), realScale);
+      expect(start.length()).toBeGreaterThan(bodyRadius(earth, realScale) + bodyRadius(station, realScale));
+      expect(halfOrbit.distanceTo(start.clone().negate())).toBeLessThan(1e-10);
+    }
+    expect(orbitRadius(station, true) / SCENE_AU * KILOMETERS_PER_AU - earth.physicalRadiusKm).toBeCloseTo(400);
+    expect(orbitPole(station.name, true).angleTo(sceneVector(new THREE.Vector3(0, 0, 1))) / radians).toBeCloseTo(51.6);
   });
 
   it('keeps Uranian moons nearly polar to the ecliptic and Triton retrograde to Neptune', () => {

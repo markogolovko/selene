@@ -14,6 +14,7 @@ import { orbitPathNeedsRebase, writeKeplerOrbitPath } from './orbit-path';
 import { planetEquatorialOrientation } from './orbit-frames';
 import { projectDistantLabel } from './distant-label';
 import { updateLabelDepth, type LabelDepth } from './label-depth';
+import { createSpaceStationGeometry, orientSpaceStation } from './space-station-model';
 
 export type SceneBody = { body: SolarBody; group: THREE.Group; mesh: THREE.Mesh; ring: THREE.Mesh | null; label: HTMLButtonElement; phase: number };
 export type BodyScene = {
@@ -75,6 +76,7 @@ export function createBodyScene(options: {
   scene.add(paths);
   const geometry = resources.geometry(new THREE.SphereGeometry(1, 64, 40));
   const asteroidGeometry = resources.geometry(createApophisGeometry());
+  const stationGeometry = resources.geometry(createSpaceStationGeometry());
   const asteroidTexture = createApophisTexture(renderer, resources);
   const earthOverlayOpacity = { value: 1 };
 
@@ -85,6 +87,12 @@ export function createBodyScene(options: {
       material.color.set('white');
       material.emissive.set('#32281d');
       material.emissiveIntensity = 0.35;
+    }
+    if (body.name === 'International Space Station') {
+      material.color.set('white');
+      material.vertexColors = true;
+      material.emissive.set('#263246');
+      material.emissiveIntensity = 0.55;
     }
     const texturePath = surfaceTexturePaths[body.name];
     if (texturePath) {
@@ -170,7 +178,9 @@ export function createBodyScene(options: {
     resources.material(material);
     const group = new THREE.Group(); scene.add(group);
     const axialTilt = new THREE.Group(); group.add(axialTilt);
-    const mesh = new THREE.Mesh(body.name === 'Apophis' ? asteroidGeometry : geometry, material);
+    const bodyGeometry = body.name === 'Apophis' ? asteroidGeometry
+      : body.name === 'International Space Station' ? stationGeometry : geometry;
+    const mesh = new THREE.Mesh(bodyGeometry, material);
     mesh.scale.setScalar(bodyRadius(body, realScale()));
     if (body.name === 'Earth') axialTilt.rotation.x = -23.44 * degrees;
     else {
@@ -272,6 +282,9 @@ export function updateBodyScene(bodyScene: BodyScene, frame: {
       mesh.rotation.y = -phaseAngle;
     } else if (body.name === 'Apophis' && apophisPosition(group.position)) {
       mesh.rotation.y = days / body.rotationPeriod * Math.PI * 2;
+    } else if (body.name === 'International Space Station') {
+      orbitalPosition(body, angle, realScale, group.position).add(earth.group.position);
+      orientSpaceStation(mesh, group.position, earth.group.position);
     } else {
       if (body.distance) {
         const astronomyBody = astronomyBodyForTarget(body.name);
@@ -367,7 +380,7 @@ export function updateBodyLabels(bodyScene: BodyScene, frame: {
       }
     }
     const radius = mesh.scale.x;
-    const labelOffset = realScale
+    const labelOffset = (realScale || body.name === 'International Space Station')
       ? radius * (body.name === 'Apophis' ? 2 : 0.25)
       : 0.55 * radius / body.radius;
     const observerMarker = observerMarkers.get(body.name);

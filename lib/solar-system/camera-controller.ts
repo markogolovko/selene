@@ -10,7 +10,7 @@ export function calculateFocusCameraPlan(input: { selected: boolean; realScale: 
   const homeDistance = Math.hypot(...homeVector);
   const near = selected && (realScale || encounterSeparation !== undefined) ? Math.max(radius * 0.08, 0.000000001) : 0.1;
   let preferredDistance = selected ? realScale ? Math.max(radius * 8, 0.000001) : Math.max(displayRadius * 7, 4) : homeDistance;
-  if (selected && !realScale && encounterSeparation !== undefined) {
+  if (selected && encounterSeparation !== undefined) {
     preferredDistance = Math.min(preferredDistance, Math.max(encounterSeparation * 5, radius * 8));
   }
   if (selected && input.systemRadius !== undefined) preferredDistance = Math.max(preferredDistance, input.systemRadius * 3.5);
@@ -64,7 +64,7 @@ export function createFocusCameraController(options: {
     focusedName = name;
     const item = name ? bodyScene.objectByName.get(name) : undefined;
     const radius = item ? radiusFor(item.body.name) : 0;
-    let encounterSeparation: number | undefined;
+    let encounterSeparation = name === 'International Space Station' ? 0 : undefined;
     if (!isRealScale() && item && (name === 'Earth' || name === 'Moon' || name === 'Apophis') && radius < item.body.radius) {
       encounterSeparation = name === 'Moon' ? 0
         : bodyScene.earth.group.position.distanceTo(bodyScene.objectByName.get('Apophis')!.group.position);
@@ -95,6 +95,11 @@ export function createFocusCameraController(options: {
       return;
     }
     offset.set(...plan.offset);
+    if (item?.body.name === 'International Space Station') {
+      // Start above the station so its solar arrays are visible against Earth.
+      delta.subVectors(item.group.position, bodyScene.earth.group.position).normalize();
+      offset.multiplyScalar(0.25).addScaledVector(delta, plan.distance).setLength(plan.distance);
+    }
     transition = true;
     transitionStartedAt = performance.now();
     lastTarget.copy(item ? item.group.position : origin);

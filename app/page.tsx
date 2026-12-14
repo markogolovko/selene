@@ -26,8 +26,7 @@ import { registerExplorerTool } from '@/lib/explorer-tool';
 import { DEFAULT_OBSERVER, skyObservation, type ObserverLocation, type SkyTarget } from '@/lib/astronomy/observer';
 import { apophisFlybyEvent, eventPlaybackDate, type AstronomyEvent } from '@/lib/astronomy/events';
 import { spaceflightMissions, type SpaceflightMission } from '@/lib/astronomy/spaceflights';
-import { ApolloMission } from '@/components/solar-system/apollo-mission';
-import { VostokMission } from '@/components/solar-system/vostok-mission';
+import { MissionDashboard } from '@/components/solar-system/mission-dashboard';
 import { SpaceflightsPanel } from '@/components/solar-system/spaceflights-panel';
 
 const sceneErrorKeys = ['sceneError.textureLoadFailed', 'sceneError.contextLost', 'sceneError.webglUnavailable'] as const;
@@ -114,7 +113,7 @@ export default function Home() {
       if (mission && currentDate) {
         const { launch, end } = spaceflightMissions[mission];
         const now = currentDate.getTime();
-        if ((reverseTime && now <= launch + 1) || (!reverseTime && mission === 'apollo-11' && now >= end - 1)) setPaused(true);
+        if ((reverseTime && now <= launch + 1) || (!reverseTime && mission !== 'vostok-1' && now >= end - 1)) setPaused(true);
       }
       if (study && currentDate) {
         const boundary = reverseTime ? study.epoch.getTime() : study.end.getTime();
@@ -142,21 +141,19 @@ export default function Home() {
     setSimulationDate(new Date(spaceflightMissions[next].launch));
     focus('Earth');
     model.setSpaceflight(next, () => setMission(null));
-    const playbackSpeed = next === 'apollo-11' ? 4 : 1;
-    const playbackOptions = { ...engineOptions.current, paused: false, speed: SPEED_STOPS[playbackSpeed].daysPerSecond };
+    const playbackOptions = { ...engineOptions.current, paused: false, speed: SPEED_STOPS[speedIndex].daysPerSecond };
     engineOptions.current = playbackOptions;
     model.setOptions(playbackOptions);
     setMission(next);
     setPaused(false);
     setReverseTime(false);
-    setSpeedIndex(playbackSpeed);
   };
   const setExplorerPaused = (value: boolean) => {
     if (!value && mission) {
       const now = engine.current?.getDate().getTime() ?? simulationNow.getTime();
       const { launch, end } = spaceflightMissions[mission];
       if (reverseTime && now <= launch + 1) setSimulationDate(new Date(end));
-      if (!reverseTime && mission === 'apollo-11' && now >= end - 1) setSimulationDate(new Date(launch));
+      if (!reverseTime && mission !== 'vostok-1' && now >= end - 1) setSimulationDate(new Date(launch));
     }
     setPaused(value);
   };
@@ -336,9 +333,8 @@ export default function Home() {
         engine.current?.focusStars();
         setStarOverview(true);
       }} />
-      {mission === 'vostok-1'
-        ? <VostokMission landed={simulationNow.getTime() >= spaceflightMissions[mission].end - 1} />
-        : mission === 'apollo-11' ? <ApolloMission date={simulationNow} />
+      {mission
+        ? <MissionDashboard key={mission} mission={mission} date={simulationNow} />
         : <BodyDetails selected={selected} simulationNow={simulationNow} realScale={realScale} moonPhase={moonPhase} eclipse={eclipse} observerActive={observerActive} onViewSky={viewSkyFromEarth} onViewApophisFlyby={() => viewCalendarEvent(apophisFlybyEvent())} onFocus={focus} />}
       {error && <div className="scene-message" role="alert">{errorKey ? t(errorKey) : error}</div>}
       {!ready && !error && <output className="scene-message">{t("explorer.loading")}</output>}

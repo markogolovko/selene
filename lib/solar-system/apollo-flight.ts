@@ -1,36 +1,22 @@
 import * as THREE from 'three';
 import { apolloTimeline as time } from '../astronomy/apollo';
 import type { BodyScene } from './body-scene';
-import { createApolloTrajectory } from './apollo-trajectory';
+import { apolloJoins, createApolloTrajectory } from './apollo-trajectory';
+import { createFlightRoute, sampleFlightLegs } from './flight-route';
 import type { ResourceRegistry } from './resources';
 
 // Sample each leg independently so short maneuvers remain visible alongside
 // the several-day transfers. The lander stays in one place on the surface.
-const routeSeconds: number[] = [time.launch];
-const routeLegs = [
+const routeSeconds = sampleFlightLegs([
   [time.earthOrbit, 20], [time.translunar, 80], [time.lunarOrbit, 100],
   [time.undock, 360], [time.lunarLanding, 64], [time.lunarLiftoff, 1],
   [time.docking, 64], [time.transEarth, 120], [time.entry, 100], [time.splashdown, 40],
-] as const;
-for (const [end, samples] of routeLegs) {
-  const start = routeSeconds[routeSeconds.length - 1];
-  for (let step = 1; step <= samples; step++) routeSeconds.push(THREE.MathUtils.lerp(start, end, step / samples));
-}
+], apolloJoins);
 
 export function createApolloFlight(resources: ResourceRegistry, earth: BodyScene['earth'], moon: BodyScene['moon']) {
   const group = new THREE.Group();
   group.visible = false;
-  const route = resources.geometry(new THREE.BufferGeometry());
-  const flown = resources.geometry(new THREE.BufferGeometry());
-  const points = new THREE.BufferAttribute(new Float32Array(routeSeconds.length * 3), 3);
-  points.setUsage(THREE.DynamicDrawUsage);
-  route.setAttribute('position', points);
-  flown.setAttribute('position', points);
-  const aheadLine = new THREE.Line(route, resources.material(new THREE.LineBasicMaterial({ color: 0xa2bdca, opacity: 0.48, transparent: true, depthWrite: false, toneMapped: false })));
-  const flownLine = new THREE.Line(flown, resources.material(new THREE.LineBasicMaterial({ color: 0xffc674, toneMapped: false })));
-  aheadLine.frustumCulled = flownLine.frustumCulled = false;
-  group.add(aheadLine, flownLine);
-
+  const route = createFlightRoute(resources, group, routeSeconds, 0xffc674);
   const gold = resources.material(new THREE.MeshBasicMaterial({ color: 0xffc674, toneMapped: false }));
   const silver = resources.material(new THREE.MeshBasicMaterial({ color: 0xe6edf2, toneMapped: false }));
   const capsule = resources.geometry(new THREE.ConeGeometry(0.52, 0.85, 12));
@@ -80,17 +66,13 @@ export function createApolloFlight(resources: ResourceRegistry, earth: BodyScene
       const separation = moonOffset.length();
       const earthSize = earth.mesh.scale.x;
       const moonSize = moon.mesh.scale.x;
+      if (earthSize !== lastEarthSize) {
+        command.scale.setScalar(earthSize * 0.065);
+        eagle.scale.setScalar(moonSize * 0.065);
+      }
       if (second !== lastSecond || earthSize !== lastEarthSize) {
         trajectory.setFrame(moonOffset, earth.mesh.getWorldQuaternion(earthOrientation), moon.mesh.getWorldQuaternion(moonOrientation), earthSize, moonSize, second);
-        for (let index = 0; index < routeSeconds.length; index++) {
-          trajectory.position(routeSeconds[index], point);
-          points.setXYZ(index, point.x, point.y, point.z);
-        }
-        points.needsUpdate = true;
-        const next = routeSeconds.findIndex((sample) => sample > second);
-        const flownCount = next < 0 ? routeSeconds.length : next;
-        flown.setDrawRange(0, flownCount);
-        route.setDrawRange(Math.max(0, flownCount - 1), routeSeconds.length);
+        route.update(second, trajectory.position);
         lastSecond = second;
         lastEarthSize = earthSize;
       }
@@ -121,9 +103,6 @@ export function createApolloFlight(resources: ResourceRegistry, earth: BodyScene
       const along = spacecraft.dot(moonOffset) / separation ** 2;
       const gapPosition = THREE.MathUtils.smoothstep(along, Math.max(0.05, earthSize / separation), 1 - Math.max(0.045, moonSize / separation));
       const inTransit = Math.sin(gapPosition * Math.PI);
-      const markerSize = THREE.MathUtils.lerp(earthSize, moonSize, gapPosition) * 0.065 + separation * 0.017 * inTransit;
-      command.scale.setScalar(markerSize);
-      eagle.scale.setScalar(markerSize);
 
       frameTarget.copy(earth.group.position).addScaledVector(moonOffset, gapPosition);
       viewSide.crossVectors(up, moonOffset).normalize();

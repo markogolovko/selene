@@ -41,7 +41,10 @@ function planeOrientation(ra: number, dec: number): THREE.Quaternion {
 
 const j2000 = new Date('2000-01-01T12:00:00Z');
 const equatorialPlanes = new Map<BodyName, THREE.Quaternion>();
-const satelliteEquatorialPlanes = new Map<BodyName, THREE.Quaternion>();
+const satelliteEquatorialPlanes = new Map<BodyName, THREE.Quaternion>([
+  // The J2000 Earth equator uses the equinox (+X) as its node reference.
+  ['Earth', planeOrientation(-90, 90)],
+]);
 for (const name of ['Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'] as const) {
   const axis = RotationAxis(Body[name], j2000);
   equatorialPlanes.set(name, planeOrientation(axis.ra * 15, axis.dec));
