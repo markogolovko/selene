@@ -1,7 +1,8 @@
 import { englishMessage } from '../language';
 import * as THREE from 'three';
 import type { Body as AstronomyBody } from 'astronomy-engine';
-import { bodies, type BodyName, type SolarBody, isDistantStar, isExoplanet, isSatellite } from '../solar-data';
+import { bodies, bodyExistsAt, type BodyName, type SolarBody, isDistantStar, isExoplanet, isSatellite } from '../solar-data';
+import { DAY_MS, J2000_EPOCH_MS } from '../astronomy/time';
 import { bodyRadius, initialOrbitalPhase, orbitalAngle, orbitalPosition, orbitPathPointCount, orbitRadius } from './orbit-math';
 import { createEarthOverlayTexture } from './earth-overlays';
 import { loadSrgbTexture, type ResourceRegistry } from './resources';
@@ -274,6 +275,7 @@ export function updateBodyScene(bodyScene: BodyScene, frame: {
   const { objects, objectByName, earth, moon } = bodyScene;
   const selectedBody = selected ? objectByName.get(selected)?.body : undefined;
   let selectedSystem = selectedBody && isSatellite(selectedBody) ? selectedBody.parent as BodyName : selected;
+  const timestamp = J2000_EPOCH_MS + days * DAY_MS;
   objects.forEach(({ body, group, mesh, ring, phase, label }) => {
     const angle = orbitalAngle(body, days, phase);
     if (body.name === 'Moon') {
@@ -299,7 +301,7 @@ export function updateBodyScene(bodyScene: BodyScene, frame: {
     }
     if (isExoplanet(body)) mesh.rotation.y = -angle;
     mesh.scale.setScalar(bodyRadius(body, realScale));
-    mesh.visible = !earthObserver && (body.name !== 'Apophis' || apophisVisibleAtScale(realScale));
+    mesh.visible = !earthObserver && bodyExistsAt(body.name, timestamp) && (body.name !== 'Apophis' || apophisVisibleAtScale(realScale));
     ring?.scale.setScalar(bodyRadius(body, realScale) / body.radius);
     if (ring) ring.visible = !earthObserver;
     label.classList.toggle('selected', earthObserver ? earthObserver.target === body.name : selected === body.name);

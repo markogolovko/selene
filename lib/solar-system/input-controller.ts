@@ -30,7 +30,7 @@ export function bindSceneInput(options: {
     const label = event.target instanceof Element ? event.target.closest('button.planet-label') : null;
     if (!label) { pointerLabel = null; return; }
     const item = bodyScene.objects.find((candidate) => candidate.label === label);
-    if (!item) return;
+    if (!item?.mesh.visible) return;
     pointerLabel = item.body.name;
     // Let OrbitControls capture this real pointer on the canvas. Subsequent
     // movement rotates the camera; a short click still selects the label.
@@ -67,7 +67,7 @@ export function bindSceneInput(options: {
     }
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
     const rect = setPointerFromEvent(event);
-    const hit = raycaster.intersectObjects(bodyMeshes, false)[0];
+    const hit = raycaster.intersectObjects(bodyMeshes, false).find(({ object }) => object.visible);
     const reading = hit?.object === bodyScene.earth.mesh
       ? readEarthGridAt(bodyScene.earth.mesh.worldToLocal(hit.point).normalize()) : null;
     if (!reading) { gridTooltip.hidden = true; return; }
@@ -90,9 +90,12 @@ export function bindSceneInput(options: {
     const clickedLabel = pointerLabel;
     pointerLabel = null;
     if (start.distanceTo(end) > 5) return;
-    if (clickedLabel) { onLandmarkSelect(null); focus(clickedLabel); onSelect(clickedLabel); return; }
+    if (clickedLabel) {
+      if (!bodyScene.objectByName.get(clickedLabel)?.mesh.visible) return;
+      onLandmarkSelect(null); focus(clickedLabel); onSelect(clickedLabel); return;
+    }
     setPointerFromEvent(event);
-    const hit = raycaster.intersectObjects(bodyMeshes, false)[0];
+    const hit = raycaster.intersectObjects(bodyMeshes, false).find(({ object }) => object.visible);
     const landmark = hit?.object === bodyScene.earth.mesh
       ? earthLandmarkAt(bodyScene.earth.mesh.worldToLocal(hit.point).normalize()) : undefined;
     if (landmark) {

@@ -4,9 +4,9 @@ import { t } from '@/lib/language';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Orbit } from 'lucide-react';
-import { bodies, isDistantStar, isSatellite, type BodyName, type SatelliteBody } from '@/lib/solar-data';
+import { bodies, bodyExistsAt, isDistantStar, isSatellite, type BodyName, type SatelliteBody } from '@/lib/solar-data';
 
-export type ObjectBrowserProps = { selected: BodyName | null; onSelect: (name: BodyName | null) => void; realScale: boolean; starOverview: boolean; onStarOverview: () => void };
+export type ObjectBrowserProps = { selected: BodyName | null; onSelect: (name: BodyName | null) => void; simulationNow: Date; realScale: boolean; starOverview: boolean; onStarOverview: () => void };
 const planetsAndSun = bodies.filter((body) => !('parent' in body) && !isDistantStar(body) && body.kind !== 'DWARF PLANET' && body.kind !== 'NEAR-EARTH ASTEROID');
 const dwarfPlanets = bodies.filter((body) => body.kind === 'DWARF PLANET');
 const asteroids = bodies.filter((body) => body.kind === 'NEAR-EARTH ASTEROID');
@@ -18,7 +18,7 @@ const groups = [
 ] as const;
 const moonsGroupId = (name: string) => `moons-${name.toLowerCase().replaceAll(' ', '-')}`;
 
-export function ObjectBrowser({ selected, onSelect, realScale, starOverview, onStarOverview }: ObjectBrowserProps) {
+export function ObjectBrowser({ selected, onSelect, simulationNow, realScale, starOverview, onStarOverview }: ObjectBrowserProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
@@ -58,7 +58,7 @@ export function ObjectBrowser({ selected, onSelect, realScale, starOverview, onS
           </button>
           <div className="object-group-items" id={groupContentId} hidden={!groupIsOpen}>
             {group.items.map((item) => {
-              const satellites = bodies.filter((candidate): candidate is SatelliteBody => isSatellite(candidate) && candidate.parent === item.name);
+              const satellites = bodies.filter((candidate): candidate is SatelliteBody => isSatellite(candidate) && candidate.parent === item.name && bodyExistsAt(candidate.name, simulationNow.getTime()));
               const itemMoonsGroupId = moonsGroupId(item.name);
               const moonsContentId = `object-group-${itemMoonsGroupId}`;
               const moonsAreOpen = groupOverrides[itemMoonsGroupId] ?? selectedSystem === item.name;

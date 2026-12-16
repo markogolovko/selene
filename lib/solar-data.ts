@@ -66,6 +66,14 @@ export type SolarBody = (typeof bodies)[number];
 export type SatelliteBody = Extract<SolarBody, { readonly parent: string }>;
 export type DistantStarBody = Extract<SolarBody, { readonly distanceLightYears: number }>;
 
+// Zarya was the first ISS module to launch.
+// https://www.nasa.gov/history/20-years-ago-space-station-construction-begins/
+const zaryaLaunchMs = Date.UTC(1998, 10, 20, 6, 40);
+
+export function bodyExistsAt(name: BodyName, timestamp: number): boolean {
+  return name !== 'International Space Station' || timestamp >= zaryaLaunchMs;
+}
+
 export function isDistantStar(body: SolarBody): body is DistantStarBody {
   return 'distanceLightYears' in body;
 }

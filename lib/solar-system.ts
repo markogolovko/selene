@@ -5,7 +5,7 @@ import { subscribeLanguage, t } from './language';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Body as AstronomyBody } from 'astronomy-engine';
-import { type BodyName, isDistantStar, isSatellite } from './solar-data';
+import { type BodyName, bodyExistsAt, isDistantStar, isSatellite } from './solar-data';
 import { dateToSimulationDays, simulationDaysToDate } from './astronomy/time';
 import { lunarCoordinates as calculateLunarCoordinates, moonPhaseFromAngle, classifySceneEclipse } from './astronomy/moon';
 import { bodyRadius as calculateBodyRadius, orbitRadius, orbitalAngle, orbitalPosition, KILOMETERS_PER_AU, SCENE_AU } from './solar-system/orbit-math';
@@ -207,6 +207,7 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
     });
   }
   function focus(name: BodyName | null) {
+    if (name && !bodyExistsAt(name, simulationDaysToDate(days).getTime())) return;
     starNavigation = false;
     if (observerView?.active) {
       observerView.exitForFocus();
@@ -325,7 +326,14 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       if (activeLunarFlight) days = THREE.MathUtils.clamp(days, activeLunarFlight.startDay, activeLunarFlight.endDay);
     }
     const earthObserver = observerView!.current;
+    const date = simulationDaysToDate(days);
+    const selectedBodyUnavailable = selected !== null && !bodyExistsAt(selected, date.getTime());
+    if (selectedBodyUnavailable) selected = 'Earth';
     const selectedSystem = updateBodies();
+    if (selectedBodyUnavailable) {
+      focusCamera.focus('Earth');
+      onSelect('Earth');
+    }
     vostok.group.visible = !lunarCycle && !earthObserver && days >= vostokStartDay && (days < vostokEndDay || (vostokActive && days === vostokEndDay));
     if (vostok.group.visible) {
       const second = THREE.MathUtils.clamp(Math.round((days - vostokStartDay) * 86_400_000) / 1000, 0, VOSTOK_DURATION_SECONDS);
@@ -395,10 +403,9 @@ export function createSolarSystem(host: HTMLDivElement, onSelect: (name: BodyNam
       moonOrbitLine.geometry.computeBoundingSphere();
       moonOrbitDay = days;
     }
-    const apophisPathDate = simulationDaysToDate(days);
-    const fixedApophisPath = usesFixedApophisFlybyPath(apophisPathDate);
+    const fixedApophisPath = usesFixedApophisFlybyPath(date);
     if (!lunarCycle && options.orbits && !earthObserver && (!Number.isFinite(apophisOrbitDay) || fixedApophisPath !== apophisOrbitFixed || (!fixedApophisPath && Math.abs(days - apophisOrbitDay) > 1 / 288))) {
-      apophisMapper.writePath(apophisPathDate, realScale, apophisOrbitLine.geometry.getAttribute('position') as THREE.BufferAttribute, apophisOrbitLine.position);
+      apophisMapper.writePath(date, realScale, apophisOrbitLine.geometry.getAttribute('position') as THREE.BufferAttribute, apophisOrbitLine.position);
       apophisOrbitLine.geometry.computeBoundingSphere();
       apophisOrbitDay = days;
       apophisOrbitFixed = fixedApophisPath;

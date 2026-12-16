@@ -18,7 +18,7 @@ import { RelationshipsPanel } from '@/components/solar-system/relationships-pane
 import { LightTravelPanel } from '@/components/solar-system/light-travel-panel';
 import { BodyDetails } from '@/components/solar-system/body-details';
 import { SimulationControls, SPEED_STOPS } from '@/components/solar-system/simulation-controls';
-import { type BodyName } from '@/lib/solar-data';
+import { bodyExistsAt, type BodyName } from '@/lib/solar-data';
 import { createSolarSystem, type LandmarkSelection, type SolarSystem } from '@/lib/solar-system';
 import { landmarkText } from '@/lib/solar-system/earth-overlays';
 import type { EclipseState, MoonPhaseState } from '@/lib/astronomy/moon';
@@ -71,6 +71,7 @@ export default function Home() {
     setObserverFreeLook(false);
   }, []);
   const focus = useCallback((name: BodyName | null) => {
+    if (name && !bodyExistsAt(name, engine.current?.getDate().getTime() ?? Date.now())) return;
     stopSpaceflight();
     engine.current?.setLunarCycle(null);
     setStudy(null);
@@ -129,6 +130,7 @@ export default function Home() {
   useEffect(() => registerExplorerTool((name) => {
     if (!engine.current) throw new Error('The solar system is not ready.');
     if (study) throw new Error('Return to the explorer before selecting another object.');
+    if (name && !bodyExistsAt(name, engine.current.getDate().getTime())) throw new Error('This object is unavailable on the simulation date.');
     flushSync(() => focus(name));
   }), [focus, study]);
   const setSimulationDate = useCallback((date: Date) => {
@@ -325,7 +327,7 @@ export default function Home() {
       </section>
       {study?.kind === 'saros' && <LunarCycleControls study={study} date={simulationNow} onDate={seekStudy} />}
       {study?.kind === 'months' && <LunarMonths study={study} date={simulationNow} onDate={seekStudy} />}
-      <ObjectBrowser selected={selected} onSelect={focus} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
+      <ObjectBrowser selected={selected} onSelect={focus} simulationNow={simulationNow} realScale={realScale} starOverview={starOverview} onStarOverview={() => {
         stopSpaceflight();
         stopSkyView();
         setSelected(null);
